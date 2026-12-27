@@ -25,10 +25,10 @@ Trợ lý tiếng Việt cho chế độ ARAM Hỗn Loạn trong Liên Minh Huy�
 
 ## Sử dụng trong trận
 
-- **Chọn tướng** cho phép xem tỉ lệ thắng, tỉ lệ chọn, thứ hạng và số trận. Bảng xếp hạng có bộ lọc vai trò, tướng yêu thích và nhóm người chơi.
-- **Lõi nâng cấp** chia theo Kim Cương, Vàng và Bạc. Con số cạnh lõi là phần trăm trận mà tướng còn giữ lõi đó khi kết thúc. Thanh ngang so với lõi phổ biến nhất trong cùng cột. Nhiều lõi có thể xuất hiện trong một trận.
-- **So sánh 3 lõi** giữ nguyên thứ tự các thẻ, hiển thị hiệu ứng, số trận và thứ hạng sở hữu theo bậc. Gõ tên Việt hoặc Anh, dán ảnh hay chọn **Nhập ảnh**. Nếu nhận diện sai, bỏ thẻ bằng dấu × hoặc đổi tên trong danh sách các lõi có cùng biểu tượng.
-- **Lối lên đồ** có các bộ ba, trang bị tình huống, giày, phép bổ trợ và ưu tiên kỹ năng. Chi tiết bao gồm các món đầu cho lõi Vũ Khí Định Mệnh nếu đủ dữ liệu.
+- **Chọn tướng** cho phép xem bậc (S/A/B/C/D), tỉ lệ thắng, tỉ lệ chọn, thứ hạng và số trận. Bảng xếp hạng có bộ lọc vai trò, tướng yêu thích và nhóm người chơi.
+- **Lõi nâng cấp** chia theo Kim Cương, Vàng và Bạc. Mỗi dòng hiển thị tỉ lệ thắng khi tướng giữ lõi lúc kết thúc, chênh lệch theo điểm phần trăm (pp) so với tỉ lệ thắng của tướng, số trận và thứ hạng cùng bậc. Có thể đổi nhóm người chơi ngay trên ảnh tướng hoặc lớp phủ và sắp xếp theo tỉ lệ thắng, Δ hiệu chỉnh hoặc số trận. Mẫu dưới 3.000 trận được xếp sau. Chi tiết lõi có bảng đối chiếu 4 nhóm người chơi và tỉ lệ sở hữu; nếu một nhóm thiếu mẫu sẽ ghi rõ `Tất cả`.
+- **So sánh 3 lõi** giữ nguyên thứ tự các thẻ, hiển thị tỉ lệ thắng, chênh lệch, số trận, thứ hạng cùng bậc, cảnh báo mẫu ít và gợi ý (`Ưu tiên`, `Có thể chọn`, `Nên đổi`, `Tham khảo`, `Tốt nhất nhóm`) dựa trên Δ hiệu chỉnh. Gõ tên Việt hoặc Anh, dán ảnh hay chọn **Nhập ảnh**. Nếu nhận diện sai, bỏ thẻ bằng dấu × hoặc đổi tên trong danh sách các lõi có cùng biểu tượng.
+- **Lối lên đồ** có các bộ ba, giày, phép bổ trợ, trang bị tình huống và ưu tiên kỹ năng kèm tỉ lệ thắng và số trận. Chi tiết bao gồm các món đầu cho lõi Vũ Khí Định Mệnh nếu đủ dữ liệu.
 - **Combo** lọc theo tướng, tên lõi và kiểu kết hợp. Một số bộ liệt kê nhiều lựa chọn thay thế. Mở đường dẫn gốc để xem cách phối hợp.
 
 ### Nhận diện màn hình
@@ -47,11 +47,11 @@ Mặc định kiểm tra lúc mở và mỗi **3 giờ** khi ứng dụng đang 
 
 ## Dữ liệu
 
-Bản 1.0.0 đi kèm dữ liệu **26.24**, gồm 173 tướng, 239 lõi, 425 combo đã lọc. Mã dữ liệu của client là 16.24.1. Số lượng có thể đổi theo đợt cập nhật.
+Bản 1.1.0 đi kèm dữ liệu **26.24**, gồm 173 tướng, 239 lõi, 425 combo đã lọc và 64.451.257 trận trong mẫu TQ. Mã dữ liệu của client là 16.24.1. Số lượng có thể đổi theo đợt cập nhật.
 
-- Dữ liệu từ [arammayhem.com](https://arammayhem.com/data/) theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Dùng tỉ lệ chọn tướng, tỉ lệ chọn lõi chung và danh mục combo. Đã ghép tên tiếng Việt và lọc các combo thiếu lõi.
-- [czgreat/aramhex-data](https://github.com/czgreat/aramhex-data) theo [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Dùng cho mục đích **phi thương mại**. Tỉ lệ thắng tướng, số trận sở hữu lõi, phép bổ trợ và trang bị lấy từ một mẫu máy chủ Trung Quốc. Kết quả có thể khác máy chủ Việt Nam. Nhóm người chơi do nguồn ước tính, không phải bậc xếp hạng Riot.
-- Chỉ số sở hữu được tính từ số trận. Tỉ lệ chọn chung ở Thư viện lõi có mẫu và cách tính riêng. Tỉ lệ thắng của lõi không được hiển thị. Xem [chính sách ứng dụng LoL của Riot](https://developer.riotgames.com/docs/lol#game-policy).
+- Dữ liệu từ [arammayhem.com](https://arammayhem.com/data/) theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Dùng tỉ lệ chọn chung của lõi và danh mục combo. Đã ghép tên tiếng Việt và lọc các combo thiếu lõi.
+- [czgreat/aramhex-data](https://github.com/czgreat/aramhex-data) theo [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Dùng cho mục đích **phi thương mại**. Tỉ lệ thắng, tỉ lệ chọn và xếp hạng tướng, số trận và số trận thắng của lõi, phép bổ trợ và trang bị lấy từ một mẫu máy chủ Trung Quốc. Kết quả có thể khác máy chủ Việt Nam. Nhóm người chơi do nguồn ước tính, không phải bậc xếp hạng Riot.
+- Cách tính Δ hiệu chỉnh, thứ hạng và gợi ý so sánh 3 lõi tham khảo [AramHex](https://aramhex.com/) (`recommend.py`, giấy phép MIT). Tỉ lệ thắng hiển thị giữ nguyên số liệu quan sát. Tỉ lệ sở hữu nằm trong phần chi tiết lõi. Tỉ lệ chọn chung ở Thư viện lõi có mẫu và cách tính riêng.
 - Tham khảo [AramHex](https://aramhex.com/), [mã nguồn](https://github.com/czgreat/aramhex) và [bản phát hành](https://github.com/czgreat/aramhex/releases). Hình ảnh và dữ liệu tĩnh © Riot Games qua Data Dragon và [CommunityDragon](https://www.communitydragon.org/). Chi tiết trong [NOTICE.md](NOTICE.md).
 
 ## Chạy từ mã nguồn

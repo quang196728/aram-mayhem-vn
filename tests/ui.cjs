@@ -20,6 +20,45 @@ const address=pathToFileURL(path.resolve('app/index.html')).href;
     await count('.tier',3);
     fs.mkdirSync('.cache',{recursive:true});
     await p.screenshot({path:'.cache/home.png'});
+    const first=p.locator('.tier.prismatic .aug-row').first();
+    const snapshot=await p.evaluate(()=>ARAM.patch==='26.24'&&ARAM.sources.sequence===29);
+    assert.match(await first.locator('.rate strong').innerText(),/%/);
+    assert.match(await first.locator('.freq').textContent(),/#\d+.*trận/);
+    if(snapshot){
+      assert.equal(await first.getAttribute('data-id'),'3048');
+      assert.equal(await first.locator('.rate strong').innerText(),'72,0%');
+      assert.equal(await first.locator('.delta').innerText(),'+12,9 pp');
+      await first.click();
+      await count('.band-table tbody tr',4);
+      assert.match(await p.locator('.two-info').innerText(),/288\.507 thắng \/ 400\.939 trận/);
+      await close();
+      await p.selectOption('#sample','high');
+      assert.equal(await first.locator('.rate strong').innerText(),'73,9%');
+      const fb=await p.evaluate(()=>{
+        for(const [hid,h] of Object.entries(ARAM.champions)){
+          const top=ARAM.bands.high[hid];
+          const hit=Object.entries(h.augStats).find(([aid,x])=>x.wins>0&&!top.augStats[aid]);
+          if(hit&&hid==='157') return {aid:hit[0],name:ARAM.augments[hit[0]].name,wins:hit[1].wins,games:hit[1].games};
+        }
+        const h=ARAM.champions['157'], top=ARAM.bands.high['157'];
+        const hit=Object.entries(h.augStats).find(([aid,x])=>!top.augStats[aid]);
+        return hit?{aid:hit[0],name:ARAM.augments[hit[0]].name,wins:hit[1].wins,games:hit[1].games}:null;
+      });
+      if(fb){
+        await p.fill('#quick',fb.name);
+        await p.locator(`.aug-row[data-id="${fb.aid}"]`).first().click();
+        await count('.two-info',1);
+        const text=await p.locator('.two-info').innerText();
+        const fmt=n=>n.toLocaleString('vi-VN');
+        assert(text.includes(`${fmt(fb.wins)} thắng / ${fmt(fb.games)} trận`),text);
+        await close();
+        await p.fill('#quick','');
+      }
+      await p.selectOption('#sample','all');
+      await p.selectOption('#order','games');
+      assert.equal(await first.getAttribute('data-id'),'1058');
+      await p.selectOption('#order','win');
+    }
     await p.keyboard.press('/');
     await p.fill('#champ-query','Ahri');
     await p.press('#champ-query','Enter');
@@ -37,6 +76,9 @@ const address=pathToFileURL(path.resolve('app/index.html')).href;
       await p.press('#compare-query','Enter');
     }
     await count('.picked',3);
+    await count('.picked.best',1);
+    await count('.picked .stat strong',3);
+    await count('.picked .pick-data',3);
     await click('remove','1048');
     await count('.picked',2);
     await click('clear');
@@ -54,6 +96,9 @@ const address=pathToFileURL(path.resolve('app/index.html')).href;
     await click('route','library');
     await p.fill('#l-query','mystic punch');
     await count('.aug-card',1);
+    assert.match(await p.locator('.lib-stats').innerText(),/lượt/);
+    await p.selectOption('#scope','hero');
+    assert.match(await p.locator('.lib-stats').innerText(),/trận/);
     await click('route','combos');
     await p.selectOption('#c-hero','157');
     assert(await p.locator('.combo').count()>0);
@@ -69,6 +114,10 @@ const address=pathToFileURL(path.resolve('app/index.html')).href;
     await p.setViewportSize({width:390,height:625});
     await p.goto(address+'?overlay');
     await count('.mini-hero',1);
+    await p.screenshot({path:'.cache/overlay-list.png'});
+    await p.selectOption('#sample','high');
+    if(snapshot) assert.equal(await p.locator('.mini-list .rate strong').first().innerText(),'73,9%');
+    await p.selectOption('#sample','all');
     await click('tier','gold');
     await click('compare');
     await close();
@@ -77,6 +126,15 @@ const address=pathToFileURL(path.resolve('app/index.html')).href;
       await p.waitForSelector('.picked');
       const ids=await p.locator('.remove').evaluateAll(nodes=>nodes.map(n=>n.dataset.id));
       assert.deepEqual(ids,['1034','1080','1333']);
+      await count('.picked.best',1);
+      if(snapshot){
+        assert.equal(await p.locator('.picked.best .stat strong').innerText(),'61,8%');
+        assert.equal(await p.locator('.picked.best .remove').getAttribute('data-id'),'1080');
+        assert.match(await p.locator('.picked.best .pick-data').innerText(),/701\.705 trận/);
+        assert.match(await p.locator('.picked.best .pick-data b').innerText(),/Bạc #3\/40/);
+      }
+      assert(await p.evaluate(()=>Array.from(document.querySelectorAll('.picked .pick-data'))
+        .every(x=>x.getBoundingClientRect().bottom<=innerHeight)), 'Thẻ so sánh bị khuất');
       await p.screenshot({path:'.cache/overlay.png'});
       console.log('Đọc 3 thẻ:',ids);
     }

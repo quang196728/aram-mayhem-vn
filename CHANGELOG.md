@@ -1,5 +1,17 @@
 # Lịch sử phát hành
 
+## 1.1.0
+
+**Hiển thị đầy đủ tỉ lệ thắng và số liệu theo kiểu AramHex**
+
+- Đưa tỉ lệ thắng từng lõi theo tướng, chênh lệch theo điểm phần trăm (pp), số trận và thứ hạng cùng bậc lên màn hình chính, thư viện lõi và lớp phủ. Giữ tỉ lệ sở hữu trong phần chi tiết lõi.
+- Thêm `Δ hiệu chỉnh` để giảm ảnh hưởng của mẫu nhỏ và kết hợp nhóm người chơi với mẫu tổng thể. Cho phép sắp xếp lõi theo tỉ lệ thắng, Δ hiệu chỉnh hoặc số trận.
+- Thêm bậc tướng S/A/B/C/D, bảng so sánh lõi ở cả bốn nhóm người chơi và tỉ lệ thắng cho trang bị cốt lõi, giày, phép bổ trợ, trang bị tình huống và món đầu Vũ Khí Định Mệnh.
+- Cho phép đổi nhóm người chơi ngay trên ảnh tướng và thanh tiêu đề lớp phủ. Hiển thị dấu `—` khi thiếu dữ liệu và ghi rõ `Tất cả` khi nhóm đang xem chưa có mẫu.
+- Nâng cấp thẻ so sánh 3 lõi với nhãn gợi ý (`Ưu tiên`, `Có thể chọn`, `Nên đổi`, `Tham khảo`, `Tốt nhất nhóm`), cảnh báo mẫu ít và phần hiệu ứng có thể mở rộng.
+- Khắc phục lỗi hiển thị `0 thắng` trong chi tiết lõi khi một nhóm người chơi phải dùng lại số liệu `Tất cả`.
+- Cập nhật cấu trúc dữ liệu (`schema: 2`) và hiển thị phiên bản ứng dụng trong Cài đặt.
+
 ## 1.0.0
 
 **Trợ lý ARAM Hỗn Loạn tiếng Việt cho Windows 10/11 x64**

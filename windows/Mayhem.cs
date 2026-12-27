@@ -225,7 +225,7 @@ namespace AramVn {
       try{File.WriteAllText(config,Program.Json.Serialize(options));}catch(Exception e){Program.Log(e.Message);}
     }
     void State(){
-      var state=new{type="state",kind=kind,interval=options.hours,opacity=options.opacity,detect=options.detect,
+      var state=new{type="state",version=typeof(Main).Assembly.GetName().Version.ToString(3),kind=kind,interval=options.hours,opacity=options.opacity,detect=options.detect,
         @checked=check,overlay=overlay.Visible,locked=locked,keys=keys,available=available,releaseFailed=releaseFailed};
       Send(state);overlay.Send(state);
     }
@@ -383,6 +383,19 @@ namespace AramVn {
       string mini=await overlay.Web.CoreWebView2.ExecuteScriptAsync("document.querySelector('.mini-hero').innerText");
       Program.Log("Overlay "+mini);
       if(!overlay.Visible||!mini.Contains("Yasuo"))throw new Exception("Missing overlay");
+      string stats=await overlay.Web.CoreWebView2.ExecuteScriptAsync(
+        "document.querySelector('.mini-list .aug-row').innerText");
+      Program.Log("Overlay stats "+stats);
+      if(!stats.Contains("%")||!stats.Contains("pp")||!stats.Contains("trận"))
+        throw new Exception("Missing augment statistics");
+      string compare=await overlay.Web.CoreWebView2.ExecuteScriptAsync(
+        "document.querySelector('[data-act=compare]').click();"+
+        "for(let i=0;i<3;i++){document.querySelector('[data-act=add]').click()}"+
+        "document.querySelector('.picked.best .stat').innerText");
+      Program.Log("Comparison "+compare);
+      if(!compare.Contains("thắng")||!compare.Contains("%"))
+        throw new Exception("Missing best augment");
+      await overlay.Web.CoreWebView2.ExecuteScriptAsync("document.querySelector('[data-act=clear]').click();document.querySelector('.close').click()");
       Win.SendMessage(Handle,0x0312,10,0);
       if((Win.GetWindowLong(overlay.Handle,-20)&32)==0)throw new Exception("Click-through failed");
       Win.SendMessage(Handle,0x0312,10,0);

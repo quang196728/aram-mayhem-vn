@@ -142,7 +142,7 @@ globalThis.MayhemScanner = (() => {
           if(!matches.length||matches[0][1]<.66){if(k===0)break;continue;}
           const score=matches[0][1];
           const ties=matches.filter(m=>m[1]>=score-.006).map(m=>m[0]);
-          ties.sort((a,b)=>(hero?.owned[b]||0)-(hero?.owned[a]||0));
+          ties.sort((a,b)=>(hero?.augStats[b]?.games||0)-(hero?.augStats[a]?.games||0));
           list.push({k,id:ties[0],score,ties});
         }
         const q=list.reduce((t,a)=>t+a.score,0);
