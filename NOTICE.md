@@ -10,4 +10,6 @@ Hình ảnh tướng, biểu tượng, trang bị và văn bản trò chơi © R
 
 Bản phát hành kèm giấy phép WebView2 trong `bin/WebView2-LICENSE.txt`, Python trong `bin/python/LICENSE.txt`, biểu tượng Lucide và phông chữ Be Vietnam Pro, Barlow Condensed trong `bin/app/licenses`. Biểu trưng ARAM Mayhem VN do dự án tạo riêng.
 
+ARAM Mayhem VN sử dụng LCU API cục bộ (`lockfile`), Riot Live Client Data API (`127.0.0.1:2999`) và chụp màn hình hợp lệ; không inject DLL hay đọc bộ nhớ tiến trình trò chơi.
+
 ARAM Mayhem VN is not endorsed by Riot Games and does not reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

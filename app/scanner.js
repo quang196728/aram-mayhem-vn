@@ -2,10 +2,15 @@
 // Match only visible image pixels. The program never requests a game process handle.
 globalThis.MayhemScanner = (() => {
   const references = {};
+  const ctxPool = {};
   function canvas(w,h) {
-    const box=document.createElement('canvas');
-    box.width=w;box.height=h;
-    return box.getContext('2d',{willReadFrequently:true});
+    const key=w+'x'+h;
+    if(!ctxPool[key]) {
+      const box=document.createElement('canvas');
+      box.width=w;box.height=h;
+      ctxPool[key]=box.getContext('2d',{willReadFrequently:true});
+    }
+    return ctxPool[key];
   }
   async function loadImage(src) {
     const pic=new Image();
@@ -53,7 +58,7 @@ globalThis.MayhemScanner = (() => {
     return result;
   }
   async function bank(group){
-    if(location.protocol==='file:'&&window.referenceData?.version===ARAM.version) {
+    if(window.referenceData?.version===ARAM.version) {
       return references[group]??=window.referenceData[group].map(([id,s])=>({id,v:normalize(Float32Array.from(atob(s),c=>c.charCodeAt(0)-128))}));
     }
     return references[group]??=makeBank(group);
@@ -108,25 +113,31 @@ globalThis.MayhemScanner = (() => {
       }
       for(let i=0;i+2<runs.length;i++){
         const a=runs[i],b=runs[i+1],c=runs[i+2],d=(c[0]-a[0])/2;
-        if(Math.abs(b[0]-a[0]-d)>.055*d||[a,b,c].some(r=>r[1]<.57*d||r[1]>.96*d))continue;
-        buckets.push({x:b[0],y,d});
+        if(Math.abs(b[0]-a[0]-d)<=.055*d&&[a,b,c].every(r=>r[1]>=.57*d&&r[1]<=.96*d))
+          buckets.push({x:b[0],y,d,n:3});
+        if(i+3<runs.length){
+          const e=runs[i+3],d4=(e[0]-a[0])/3;
+          if(Math.abs(b[0]-a[0]-d4)<=.055*d4&&Math.abs(c[0]-b[0]-d4)<=.055*d4&&
+            [a,b,c,e].every(r=>r[1]>=.57*d4&&r[1]<=.96*d4))
+            buckets.push({x:(b[0]+c[0])/2,y,d:d4,n:4});
+        }
       }
     }
     const guesses=[];
     for(const first of buckets){
-      if(guesses.some(row=>Math.abs(row.y/ratio-.319*first.d-first.y)<first.d*.4&&Math.abs(row.step/ratio-first.d)<10))continue;
-      const run=buckets.filter(row=>Math.abs(row.y-first.y)<first.d*.07&&Math.abs(row.d-first.d)<8);
+      if(guesses.some(row=>row.n===first.n&&Math.abs(row.y/ratio-.319*first.d-first.y)<first.d*.4&&Math.abs(row.step/ratio-first.d)<10))continue;
+      const run=buckets.filter(row=>row.n===first.n&&Math.abs(row.y-first.y)<first.d*.07&&Math.abs(row.d-first.d)<8);
       if(run.length<2)continue;
       const x=run.reduce((t,r)=>t+r.x,0)/run.length;
       const d=run.reduce((t,r)=>t+r.d,0)/run.length;
-      guesses.push({x:x*ratio,y:(first.y+.319*d)*ratio,step:d*ratio});
+      guesses.push({x:x*ratio,y:(first.y+.319*d)*ratio,step:d*ratio,n:first.n});
     }
     // Fallback for the default, uncropped in-game layout and tight crops.
     if(fallback&&h<=680&&h>=410){
-      guesses.push({x:pic.width*.504,y:pic.height*.286,step:pic.height*.3415});
-      guesses.push({x:pic.width*.504,y:pic.height*.235,step:pic.width*.336});
+      guesses.push({x:pic.width*.504,y:pic.height*.286,step:pic.height*.3415,n:3});
+      guesses.push({x:pic.width*.504,y:pic.height*.235,step:pic.width*.336,n:3});
     }
-    return guesses.slice(0,6);
+    return guesses.sort((a,b)=>b.n-a.n).slice(0,6);
   }
   async function recognize(source,hero=null,auto=false){
     const pic=await image(source);
@@ -135,11 +146,12 @@ globalThis.MayhemScanner = (() => {
       if(!guesses.length)return [];
       const templates=await bank('augments');
       let best=[],quality=0;
-      for(const {x,y,step} of guesses){
+      for(const {x,y,step,n=3} of guesses){
+        const slots=n===4?[-1.5,-.5,.5,1.5]:[0,-1,1];
         const list=[];
-        for(const k of [0,-1,1]){
+        for(const k of slots){
           const matches=match(templates,pic,x+step*k,y,step*.437);
-          if(!matches.length||matches[0][1]<.66){if(k===0)break;continue;}
+          if(!matches.length||matches[0][1]<.66){if(n===3&&k===0)break;continue;}
           const score=matches[0][1];
           const ties=matches.filter(m=>m[1]>=score-.006).map(m=>m[0]);
           ties.sort((a,b)=>(hero?.augStats[b]?.games||0)-(hero?.augStats[a]?.games||0));
@@ -147,7 +159,7 @@ globalThis.MayhemScanner = (() => {
         }
         const q=list.reduce((t,a)=>t+a.score,0);
         if(q>quality){best=list;quality=q;}
-        if(q>2.64)break;
+        if(list.length===n&&q>n*.88)break;
       }
       if(best.length<2||quality/best.length<.72)return [];
       const cards=best.sort((a,b)=>a.k-b.k);

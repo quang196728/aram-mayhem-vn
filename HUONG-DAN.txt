@@ -1,4 +1,4 @@
-ARAM MAYHEM VN 1.1.0  |  Trợ lý ARAM Hỗn Loạn
+ARAM MAYHEM VN 2.0.0  |  Trợ lý ARAM Hỗn Loạn
 
 Giải nén toàn bộ rồi mở ARAM-Mayhem-VN.exe ở thư mục ngoài cùng.
 Dùng Windows 10/11 x64, .NET Framework 4.8 và Microsoft Edge WebView2 Runtime.
@@ -12,7 +12,9 @@ C            So sánh ba lõi
 Ctrl + V     Dán ảnh chụp ba thẻ trong công cụ
 Esc          Đóng hộp thoại
 
-Nhấn bánh răng để bật tự nhận diện tướng và ba lõi, tùy chỉnh độ đậm, nhóm người chơi và cập nhật. Kéo thanh tiêu đề lớp phủ để di chuyển. Khi thu nhỏ cửa sổ chính, lớp phủ vẫn hoạt động. Đóng cửa sổ chính để thoát ứng dụng.
+Ứng dụng tự kết nối LCU API (sảnh chọn tướng, ghế chờ, phép bổ trợ) và Live Client Data API (127.0.0.1:2999: đội địch, đồ khắc chế, đếm ngược nhà lính). Không inject hay đọc bộ nhớ tiến trình game.
+Đóng cửa sổ chính có thể thu gọn xuống khay hệ thống nếu bật trong Cài đặt. Nhấn chuột phải vào biểu tượng khay để mở menu nhanh.
+Tạo file debug.txt cạnh file EXE nếu cần ghi log chẩn đoán chi tiết.
 
 Mỗi lõi hiển thị tỉ lệ thắng khi tướng giữ lõi lúc kết thúc, chênh lệch so với tướng (pp), số trận và thứ hạng cùng bậc. Nhấn vào lõi để xem bảng 4 nhóm người chơi và tỉ lệ sở hữu. Biểu tượng giống nhau, trang phục và độ phân giải có thể làm nhận diện sai. Kiểm tra kết quả và chọn lại tên nếu cần.
 

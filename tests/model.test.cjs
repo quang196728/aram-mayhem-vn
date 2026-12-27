@@ -111,3 +111,36 @@ test('Chỉ hiển thị combo với các lõi và tướng có trong danh mục
   assert(m.searchCombos('yasuo').some(c=>c.hero==='157'));
   assert(m.searchCombos('','157','multi').every(c=>c.hero==='157'&&c.ids.length>=2));
 });
+test('Phân tích đội hình, khắc chế địch, ghép combo đang cầm, đổi chỗ Tốc Biến và bộ lọc thư viện',()=>{
+  assert.equal(m.augGrade({position:1,total:40}),'S');
+  assert.equal(m.augGrade({position:40,total:40}),'D');
+  assert.equal(m.augGrade(null),'');
+  assert.equal(m.heroByCode('game_character_displayname_Yasuo'),'157');
+  assert.equal(m.heroByCode('157'),'157');
+  assert.deepEqual(m.orderSpells(['4','32'],'D'),['4','32']);
+  assert.deepEqual(m.orderSpells(['4','32'],'F'),['32','4']);
+  assert.deepEqual(m.orderSpells(['32','4'],'D'),['4','32']);
+  const comp=m.analyzeTeam(['157','222','103','51'],['54','12']);
+  assert(comp.gaps.includes('Thiếu Đỡ đòn'));
+  assert(comp.suggestions.some(s=>s.id==='54'&&s.fills.includes('Đỡ đòn')));
+  const enemy=m.analyzeEnemies([
+    {raw:'game_character_displayname_Soraka',items:['3165']},
+    {raw:'game_character_displayname_Vladimir',items:['3165']},
+    {raw:'game_character_displayname_Ahri',items:['3089']}
+  ],champions['157']);
+  assert(enemy.tags.some(t=>t.kind==='gw'));
+  assert(enemy.tags.some(t=>t.kind==='mr'));
+  assert(enemy.suggested.some(x=>x.reason==='Chống hồi máu'));
+  const multi=combos.find(c=>c.ids.length>=2);
+  if(multi){
+    const mc=m.matchCombos(multi.hero,multi.ids.slice(0,-1));
+    assert(mc.almost.some(x=>x.missingId===multi.ids[multi.ids.length-1]));
+    const done=m.matchCombos(multi.hero,multi.ids);
+    assert(done.complete.some(c=>c.url===multi.url));
+  }
+  const h=m.views.all['157'];
+  const minFiltered=m.searchAugments('','',h,'','win',{minGames:3000});
+  assert(minFiltered.every(id=>m.stats(h,id).count>=3000));
+  const posFiltered=m.searchAugments('','',h,'','win',{positiveOnly:true});
+  assert(posFiltered.every(id=>m.stats(h,id).delta>0));
+});

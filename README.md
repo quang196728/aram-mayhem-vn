@@ -26,6 +26,10 @@ Trợ lý tiếng Việt cho chế độ ARAM Hỗn Loạn trong Liên Minh Huy�
 ## Sử dụng trong trận
 
 - **Chọn tướng** cho phép xem bậc (S/A/B/C/D), tỉ lệ thắng, tỉ lệ chọn, thứ hạng và số trận. Bảng xếp hạng có bộ lọc vai trò, tướng yêu thích và nhóm người chơi.
+- **Kết nối LCU & Live Client Data (`127.0.0.1:2999`)**: Tự bắt sảnh chọn tướng (đồng đội, ghế chờ `benchChampions`), phân tích đội hình ta và gợi ý đổi tướng (có nút **Đổi** trực tiếp), đọc trang bị đội địch để gợi ý đồ khắc chế, và **đếm ngược hồi sinh nhà lính** (`InhibKilled`). Hỗ trợ chọn vị trí **Tốc Biến (`F`/`D`)**, đặt phép bổ trợ và **xuất Item Set** vào cửa hàng LoL. Không inject DLL hay đọc bộ nhớ game.
+- **Lõi đang cầm & Combo**: Đánh dấu tối đa 4 lõi đang cầm trong trận để báo ngay combo `arammayhem.com` đã đủ hoặc chỉ còn thiếu 1 lõi.
+- **Thư viện lõi nâng cao**: Sắp xếp theo tỉ lệ thắng, số trận/lượt, tỉ lệ chọn chung hoặc biến động bản trước; lọc nhanh `≥ 3.000 trận` và `Chỉ +pp > 0`.
+- **Khay hệ thống & tùy chỉnh lớp phủ**: Có biểu tượng khay hệ thống (System Tray), 3 cỡ lớp phủ (`Gọn`/`Vừa`/`Lớn`), 4 vị trí neo góc, nút đổi nhanh độ đậm nền, tự ẩn khi `Alt + Tab`, chặn tự cập nhật khi đang chọn tướng hoặc trong trận, và nút **Khởi động lại ngay** khi đã tải bản mới.
 - **Lõi nâng cấp** chia theo Kim Cương, Vàng và Bạc. Mỗi dòng hiển thị tỉ lệ thắng khi tướng giữ lõi lúc kết thúc, chênh lệch theo điểm phần trăm (pp) so với tỉ lệ thắng của tướng, số trận và thứ hạng cùng bậc. Có thể đổi nhóm người chơi ngay trên ảnh tướng hoặc lớp phủ và sắp xếp theo tỉ lệ thắng, Δ hiệu chỉnh hoặc số trận. Mẫu dưới 3.000 trận được xếp sau. Chi tiết lõi có bảng đối chiếu 4 nhóm người chơi và tỉ lệ sở hữu; nếu một nhóm thiếu mẫu sẽ ghi rõ `Tất cả`.
 - **So sánh 3 lõi** giữ nguyên thứ tự các thẻ, hiển thị tỉ lệ thắng, chênh lệch, số trận, thứ hạng cùng bậc, cảnh báo mẫu ít và gợi ý (`Ưu tiên`, `Có thể chọn`, `Nên đổi`, `Tham khảo`, `Tốt nhất nhóm`) dựa trên Δ hiệu chỉnh. Gõ tên Việt hoặc Anh, dán ảnh hay chọn **Nhập ảnh**. Nếu nhận diện sai, bỏ thẻ bằng dấu × hoặc đổi tên trong danh sách các lõi có cùng biểu tượng.
 - **Lối lên đồ** có các bộ ba, giày, phép bổ trợ, trang bị tình huống và ưu tiên kỹ năng kèm tỉ lệ thắng và số trận. Chi tiết bao gồm các món đầu cho lõi Vũ Khí Định Mệnh nếu đủ dữ liệu.
@@ -47,7 +51,7 @@ Mặc định kiểm tra lúc mở và mỗi **3 giờ** khi ứng dụng đang 
 
 ## Dữ liệu
 
-Bản 1.1.0 đi kèm dữ liệu **26.24**, gồm 173 tướng, 239 lõi, 425 combo đã lọc và 64.451.257 trận trong mẫu TQ. Mã dữ liệu của client là 16.24.1. Số lượng có thể đổi theo đợt cập nhật.
+Bản 2.0.0 đi kèm dữ liệu **26.24**, gồm 173 tướng, 239 lõi, 425 combo đã lọc và 64.451.257 trận trong mẫu TQ. Mã dữ liệu của client là 16.24.1. Số lượng có thể đổi theo đợt cập nhật.
 
 - Dữ liệu từ [arammayhem.com](https://arammayhem.com/data/) theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Dùng tỉ lệ chọn chung của lõi và danh mục combo. Đã ghép tên tiếng Việt và lọc các combo thiếu lõi.
 - [czgreat/aramhex-data](https://github.com/czgreat/aramhex-data) theo [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Dùng cho mục đích **phi thương mại**. Tỉ lệ thắng, tỉ lệ chọn và xếp hạng tướng, số trận và số trận thắng của lõi, phép bổ trợ và trang bị lấy từ một mẫu máy chủ Trung Quốc. Kết quả có thể khác máy chủ Việt Nam. Nhóm người chơi do nguồn ước tính, không phải bậc xếp hạng Riot.

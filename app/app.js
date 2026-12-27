@@ -20,13 +20,23 @@ const img = (group,id,cls='',alt='')=>`<img draggable="false" alt="${esc(alt)}" 
 const num = n=> Number(n).toLocaleString('vi-VN');
 const pct=(v,n=1)=> v==null ? '—' : v>0&&v<0.05 ? '&lt;0,1%' : v.toFixed(n).replace('.',',')+'%';
 const orders={win:'Tỉ lệ thắng',score:'Δ hiệu chỉnh',games:'Số trận'};
+const libOrders={win:'Tỉ lệ thắng',games:'Số trận / lượt',pick:'Tỉ lệ chọn chung',change:'Biến động bản'};
 const grade=h=>`<span class="grade grade-${M.grade(h.rank)}" title="Bậc tướng theo thứ hạng">${M.grade(h.rank)}</span>`;
+const augTier=r=>{
+  const g=M.augGrade(r);
+  return g?`<span class="grade mini-grade grade-${g}" title="Bậc lõi trong cùng độ hiếm">${g}</span>`:'';
+};
 const delta=(v,n=1)=>{
   if(v==null) return '';
   const x=Number(v.toFixed(n));
   return `<span class="delta ${x>0?'gain':x<0?'loss':''}" title="Chênh lệch theo điểm phần trăm">${x>0?'+':''}${x.toFixed(n).replace('.',',')} pp</span>`;
 };
 const gamesLabel=r=>r.fallback?`Tất cả · ${num(r.allCount)} trận`:r.count?num(r.count)+' trận':'Chưa có mẫu';
+const fmtTime=sec=>{
+  const s=Math.max(0,Math.floor(sec||0));
+  return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+};
+const spellOrder=pair=>M.orderSpells(pair.ids,flashSlot);
 const date=s=>s.split('-').reverse().join('/');
 const chip=(text,cls='')=>`<span class="chip ${cls}">${text}</span>`;
 const empty=(s='Không có kết quả phù hợp.')=>`<div class="empty">${icon('Search',22)}${esc(s)}</div>`;
@@ -44,12 +54,19 @@ let heroId=validHero(read('champion','157')), heroes=M.views[band], hero=heroes[
 let favorites=read('favorites',[]).filter(id=>heroes[id]);
 let recent=read('recent',[]).filter(id=>heroes[id]);
 let selected=read('compare',[]).filter(id=>A[id]).slice(0,3);
+let held=read('held',[]).filter(id=>A[id]).slice(0,4);
+let flashSlot=read('flash','F')==='D'?'D':'F';
 let route='home', popup='', prevDialog=null, noticeTimer, popupWindow, scanBusy=false;
-let homeQuery='', rankQuery='', role='', sort='rank', libQuery='', rarity='', tag='', comboQuery='', comboHero='', comboType='';
+let homeQuery='', rankQuery='', role='', sort=read('sort','rank'), libQuery='', rarity='', tag='', comboQuery='', comboHero='', comboType='';
 let order=Object.hasOwn(orders,read('order','win'))?read('order','win'):'win', libraryScope='all';
-let dialogRarity='', dialogRole='', expanded={}, compareQuery='', miniTab='prismatic';
-let update={kind:'idle', checked:read('checked',''), interval:read('interval','3'), overlay:false, locked:false, keys:true};
-let quickHint='', alternatives={}, lastRecognition='', lastSeen=0, lobby=null;
+let libSort=Object.hasOwn(libOrders,read('libSort','win'))?read('libSort','win'):'win';
+let libMin=Number(read('libMin',0))||0, libPos=!!read('libPos',false);
+let dialogRarity='', dialogRole='', expanded={}, compareQuery='', miniTab=Object.hasOwn(ranks,read('miniTab','prismatic'))?read('miniTab','prismatic'):'prismatic';
+let update={kind:'idle', checked:read('checked',''), interval:read('interval','3'), overlay:false, locked:false, keys:true, badKeys:[],
+  lcuEnabled:true, lcuConnected:false, liveConnected:false, autoHide:true, minimizeToTray:false, overlaySize:'md', overlayCorner:'tr',
+  autoSpells:false, flashSlot:'F', debug:false, phase:'', gameTime:0, gameMode:''};
+let quickHint='', alternatives={}, lastRecognition='', lastSeen=0, lobby=null, liveData=null, lastLiveTick=0, lastAutoSpellHero='';
+let liveTimer=null;
 const nth=(row)=> `<span class="ordinal ${row.rank<=3?'top'+row.rank:''}">#${row.rank}</span>`;
 const fav=(id)=>`<button class="ib fav ${favorites.includes(id)?'saved':''}" aria-label="${favorites.includes(id)?'Bỏ yêu thích':'Yêu thích'} ${esc(heroes[id].name)}" aria-pressed="${favorites.includes(id)}" data-act="favorite" data-id="${id}">${icon('Star',20)}</button>`;
 
@@ -60,16 +77,34 @@ function toast(msg) {
   box.textContent=msg; box.classList.add('visible');
   noticeTimer=setTimeout(()=>box.classList.remove('visible'),2600);
 }
-function switchHero(id,goHome=true) {
+function switchHero(id,goHome=true,keepHeld=false) {
   if (!heroes[id]) return;
   if(id!==heroId) {
     selected=[]; save('compare',[]);
+    if(!keepHeld){held=[]; save('held',[]);}
     recent=[id,heroId,...recent.filter(k=>k!==id&&k!==heroId)].slice(0,8);
     save('recent',recent);
   }
   heroId=id; hero=heroes[id]; save('champion',id);
   if(goHome) route='home';
   homeQuery=''; expanded={}; dismiss(); render(); window.scrollTo(0,0);
+}
+function toggleHeld(id) {
+  if(!A[id]) return;
+  if(held.includes(id)) held=held.filter(k=>k!==id);
+  else if(held.length<4) held=[...held,id];
+  else {toast('Đã đánh dấu đủ 4 lõi. Bỏ bớt một lõi để thêm.');return;}
+  save('held',held);
+  if(popup==='augment') augDetails(id);
+  else if(popup==='compare') comparison();
+  render();
+}
+function phasePill() {
+  if(!native) return '';
+  if(update.liveConnected) return `<button class="live-pill on" data-act="settings" title="Đang nhận dữ liệu Live Client Data"><i></i>Trong trận · ${fmtTime(liveData?.gameTime||update.gameTime)}</button>`;
+  if(update.phase==='ChampSelect') return `<button class="live-pill select-phase" data-act="settings" title="Đã kết nối sảnh chọn tướng LCU"><i></i>Chọn tướng</button>`;
+  if(update.lcuConnected) return `<button class="live-pill idle" data-act="settings" title="Đã kết nối League Client"><i></i>LCU sẵn sàng</button>`;
+  return '';
 }
 function changeBand(value) {
   if (!Object.hasOwn(bands, value)) return;
@@ -78,12 +113,14 @@ function changeBand(value) {
 function head() {
   if(mini) return `<div class="floatbar"><button class="mini-drag" data-act="drag" aria-label="Kéo cửa sổ"><img src="mark.svg" width="24" alt="">ARAM <b>MAYHEM</b></button>
     ${select('sample',bands,band,'Nhóm người chơi')}
+    <button class="ib" data-act="opacity-cycle" title="Đổi nền trong suốt">${icon('Contrast',15)}</button>
     <button class="ib" data-act="settings" aria-label="Tuỳ chỉnh">${icon('Settings',16)}</button>
     <button class="ib" data-act="hide" aria-label="Ẩn lớp phủ">${icon('X',18)}</button></div>`;
   return `<div class="wrap top">
     <button class="brand" data-act="route" data-id="home"><img alt="" width="40" height="40" src="mark.svg"> <span>ARAM <b>MAYHEM</b></span></button>
     <nav>${Object.entries(pages).map(([id,[symbol,name]])=>`<button data-act="route" data-id="${id}" ${id===route?'aria-current="page"':''}>${icon(symbol,17)}${name}</button>`).join('')}</nav>
     <div class="controls">
+      ${phasePill()}
       <button class="patch" data-act="settings" aria-label="Bản ${D.patch} và cập nhật"><i></i>Bản ${D.patch}</button>
       <button class="btn float-btn ${update.overlay?'on':''}" data-act="float" title="${native?'Alt + F8':'Mở cửa sổ nhỏ'}">${icon('PictureInPicture2',18)}<span>${update.overlay?'Ẩn lớp phủ':'Lớp phủ'}</span></button>
       <button class="ib" data-act="settings" aria-label="Cài đặt và nguồn dữ liệu">${icon('Settings',21)}</button>
@@ -117,13 +154,13 @@ function augIcon(id,size='') {
   return `<span class="symbol ${A[id].rarity} ${size}">${img('augments',id)}</span>`;
 }
 function augRow(id) {
-  const a=A[id], r=M.stats(hero,id);
-  return `<button class="aug-row ${a.rarity}" data-act="augment" data-id="${id}" data-tip="aug:${id}">
+  const a=A[id], r=M.stats(hero,id), isHeld=held.includes(id);
+  return `<button class="aug-row ${a.rarity} ${isHeld?'held-row':''}" data-act="augment" data-id="${id}" data-tip="aug:${id}">
     ${augIcon(id)}
-    <span class="row-copy"><b>${esc(a.name)}</b>
-      <span class="freq">${r.position?`<b>#${r.position}</b> · `:''}<span class="${r.count&&r.count<3000?'low':''}">${gamesLabel(r)}</span>${selected.includes(id)?icon('Check',13,'marked'):''}</span>
+    <span class="row-copy"><b>${esc(a.name)}${isHeld?' <span class="held-dot" title="Đã cầm trong trận">✓</span>':''}</b>
+      <span class="freq">${augTier(r)}${r.position?`<b>#${r.position}</b> · `:''}<span class="${r.count&&r.count<3000?'low':''}">${gamesLabel(r)}</span>${selected.includes(id)?icon('Check',13,'marked'):''}</span>
     </span>
-    <span class="rate"><strong>${pct(r.rate)}</strong>${delta(!mini&&order==='score'?r.score:r.delta)}</span></button>`;
+    <span class="rate"><strong>${pct(r.rate)}</strong>${delta(order==='score'?r.score:r.delta)}</span></button>`;
 }
 function columns() {
   const results=M.searchAugments(homeQuery,'',hero,'',order);
@@ -144,8 +181,33 @@ const skill=(key)=>{
   const x=hero.skills[key];
   return `<button class="skill" aria-label="${key} · ${esc(x.name)}" data-act="skill" data-tip="skill:${key}" data-id="${key}"><i style="background-image:url('${art}/spells/${x.file}');background-position:-${x.x}px -${x.y}px"></i><b>${key}</b></button>`;
 };
-const spells=(pair)=>pair.ids.map(k=>`<button class="item small" data-act="sum" data-id="${k}" data-tip="sum:${k}" aria-label="${esc(S[k].name)}">${img('spells',k)}</button>`).join('');
+const spells=(pair)=>spellOrder(pair).map(k=>`<button class="item small" data-act="sum" data-id="${k}" data-tip="sum:${k}" aria-label="${esc(S[k].name)}">${img('spells',k)}</button>`).join('');
 const buildRates=x=>`<b class="mint">${pct(x.win*100)} thắng</b> · ${pct(x.pick*100)} chọn${x.games?' · '+num(x.games)+' trận':''}`;
+function enemyBar() {
+  const list=liveData?.enemies;
+  if(!list?.length) return '';
+  const info=M.analyzeEnemies(list,hero);
+  if(!info.tags.length&&!info.suggested.length) return '';
+  return `<div class="build-section counter-box"><h4>Khắc chế đội địch</h4>
+    <div class="counter-tags">${info.tags.map(t=>chip(esc(t.label),t.kind==='gw'?'warning':'')).join('')}</div>
+    ${info.suggested.length?`<div class="line situational counter-items">${info.suggested.map(s=>`<div class="counter-item">${item(s.id,true)}<small>${esc(s.reason)}</small></div>`).join('')}</div>`:''}</div>`;
+}
+function inhibStrip() {
+  const active=(liveData?.inhibitors||[]).filter(x=>x.remaining>0);
+  if(!active.length) return '';
+  return `<div class="inhib-strip">${active.map(x=>`<span class="inhib ${x.team}">${x.team==='ally'?'Nhà lính ta':'Nhà lính địch'}: <b>${fmtTime(x.remaining)}</b></span>`).join('')}</div>`;
+}
+function heldStrip() {
+  const mc=M.matchCombos(heroId,held);
+  if(!held.length&&!mc.complete.length) return '';
+  return `<div class="held-strip">
+    <div class="held-head"><span>Đang cầm (${held.length}/4)</span>
+      <button class="text-btn" data-act="clear-held">Xóa</button></div>
+    <div class="held-chips">${held.map(id=>`<button class="held-chip ${A[id].rarity}" data-act="toggle-held" data-id="${id}" title="Bỏ đánh dấu ${esc(A[id].name)}">${augIcon(id,'xs')}<span>${esc(A[id].name)}</span>${icon('X',12)}</button>`).join('')}</div>
+    ${mc.complete.length?`<div class="held-combo good">Đủ combo: ${mc.complete.slice(0,2).map(c=>c.ids.map(id=>esc(A[id].name)).join(' + ')).join(' · ')}</div>`:''}
+    ${mc.almost.length?`<div class="held-combo">Thiếu 1 lõi: ${mc.almost.slice(0,2).map(x=>`<b>${esc(A[x.missingId].name)}</b>`).join(' · ')}</div>`:''}
+  </div>`;
+}
 function side() {
   const core=hero.core[0], boots=hero.boots.slice(0,2), alt=hero.situational.filter(id=>!core.items.includes(id)).slice(0,5);
   return `<aside class="side">
@@ -154,14 +216,22 @@ function side() {
       <div class="build-section"><h4>Trang bị cốt lõi</h4>
         <div class="line items-line">${chain(core.items)}</div><small class="build-stat">${buildRates(core)}</small></div>
       <div class="duo build-section"><div><h4>Giày</h4><div class="line">${boots.map(x=>item(x.item,true)).join('')}</div><small class="build-stat">${boots.map(x=>pct(x.win*100)).join(' · ')}</small></div>
-      <div><h4>Phép bổ trợ</h4><div class="line">${spells(hero.sums[0])}</div><small class="build-stat">${pct(hero.sums[0].win*100)} thắng</small></div></div>
+      <div><h4>Phép bổ trợ <small>(${flashSlot})</small></h4><div class="line">${spells(hero.sums[0])}</div><small class="build-stat">${pct(hero.sums[0].win*100)} thắng</small></div></div>
+      ${enemyBar()}
       ${alt.length?`<div class="build-section"><h4>Trang bị tình huống</h4><div class="line situational">${alt.map(id=>item(id,true)).join('')}</div></div>`:''}
       <div class="build-section"><h4>Ưu tiên kỹ năng <small>${pct(hero.orders[0].share*100)} chọn</small></h4><div class="line skills">${hero.orders[0].max.map(skill).join(icon('ChevronRight',16,'arrow'))}</div></div>
+      ${native?`<div class="build-section build-actions">
+        ${update.phase==='ChampSelect'&&update.lcuConnected?`<button class="btn" data-act="apply-spells">${icon('Sparkles',15)}Đặt phép</button>`:''}
+        <button class="btn" data-act="export-items">${icon('Download',15)}Xuất Item Set</button>
+      </div>`:''}
     </div>
   </aside>`;
 }
 function home() {
   return `${banner()}
+    ${inhibStrip()}
+    ${heldStrip()}
+    ${lobby?`<section class="panel home-lobby">${lobbyPanel()}</section>`:''}
     <div class="main-grid">
       <section class="aug-zone">
         <div class="section-h">${title('Layers3','Lõi nâng cấp')}<button class="ib hint" data-act="rates" aria-label="Ý nghĩa tỉ lệ lõi">${icon('Info',16)}</button>
@@ -212,19 +282,22 @@ function library(){
   return `${collectionHeading('Hexagon','Thư viện lõi',`${M.augIDs.length} lõi · Tỉ lệ thắng và số lượt sở hữu tại máy chủ Trung Quốc. Chọn một lõi để xem từng nhóm người chơi.`)}
     <div class="filters">${search('l-query','Tên tiếng Việt hoặc tiếng Anh...',libQuery)}
       ${select('scope',{all:'Mọi tướng',hero:hero.name+' · '+bands[band]},libraryScope,'Thống kê theo')}
+      ${select('l-sort',libOrders,libSort,'Sắp xếp lõi')}
       ${select('rarity',{'':'Mọi bậc',...ranks},rarity,'Bậc lõi')}
       ${select('tag',{'':'Mọi hiệu ứng',...Object.fromEntries(tags.map(t=>[t,t]))},tag,'Hiệu ứng')}
+      ${select('l-min',{'0':'Mọi mẫu','3000':'≥ 3.000 trận'},String(libMin),'Cỡ mẫu')}
+      ${libraryScope==='hero'?select('l-pos',{'0':'Mọi Δ','1':'Chỉ +pp > 0'},libPos?'1':'0','Chênh lệch'):''}
       <button data-act="compare" class="btn compare">${icon('Scale')}So sánh 3 lõi</button>
     </div><div id="library" class="library">${libraryRows()}</div>`;
 }
 function libraryRows() {
   const local=libraryScope==='hero';
-  return M.searchAugments(libQuery,rarity,local?hero:null,tag).map(id=>{
+  return M.searchAugments(libQuery,rarity,local?hero:null,tag,libSort,{minGames:libMin,positiveOnly:local&&libPos}).map(id=>{
     const a=A[id], r=local?M.stats(hero,id):M.overall[id];
     return `<button data-act="augment" data-id="${id}" class="panel aug-card ${a.rarity}">
     <span class="card-top">${augIcon(id)}<span><b>${esc(a.name)}</b><small>${ranks[a.rarity]} · ${a.tags.join(', ')}</small></span><strong>${pct(r.rate)}<small>Thắng</small></strong></span>
     <span class="desc">${esc(a.description)}</span>
-    <span class="lib-stats">${local?gamesLabel(r):r.count?num(r.count)+' lượt':'Chưa có mẫu'}<span>${local?delta(r.delta):'Chọn chung '+pct(a.pick)}</span></span></button>`;
+    <span class="lib-stats">${local?augTier(r)+gamesLabel(r):r.count?num(r.count)+' lượt':'Chưa có mẫu'}<span>${local?delta(r.delta):'Chọn chung '+pct(a.pick)+(a.change!=null?' · '+delta(a.change,2):'')}</span></span></button>`;
   }).join('')||empty();
 }
 function comboCard(c) {
@@ -248,15 +321,19 @@ function comboRows() {
   return c.map(comboCard).join('') || empty('Chưa có combo phù hợp. Thử đổi tướng hoặc nhóm.');
 }
 function overlay() {
+  const info=liveData?.enemies?.length?M.analyzeEnemies(liveData.enemies,hero):null;
   return `<div class="mini-hero">
     <button class="choose-name" data-act="choose">${img('portraits',heroId,'avatar')}<span>${esc(hero.name)} ${grade(hero)}<small>${pct(hero.win)} thắng · #${hero.rank} · ${num(hero.games)} trận</small></span>${icon('ChevronDown',15)}</button>
     <button data-act="build" class="btn">${icon('Sword',16)}Lên đồ</button></div>
+    ${inhibStrip()}
     ${lobby?lobbyPanel():''}
-    <div class="mini-items">${hero.core[0].items.map(id=>item(id,true)).join('')} ${item(hero.boots[0].item,true)}<i></i>${hero.orders[0].max.map(k=>`<b>${k}</b>`).join(icon('ChevronRight',13,'arrow'))}</div>
-    <div class="mini-tools"><button class="btn compare" data-act="compare">${icon('Scale',17)}So sánh 3 lõi</button><button class="btn" data-act="upload" title="Chọn ảnh chụp ba thẻ">${icon('ScanLine',17)}Nhập ảnh</button></div>
+    ${heldStrip()}
+    <div class="mini-items">${hero.core[0].items.map(id=>item(id,true)).join('')} ${item(hero.boots[0].item,true)}<i></i>${spellOrder(hero.sums[0]).map(k=>img('spells',k,'mini-sum')).join('')}<i></i>${hero.orders[0].max.map(k=>`<b>${k}</b>`).join(icon('ChevronRight',12,'arrow'))}</div>
+    ${info?.suggested?.length?`<div class="mini-counter">${info.suggested.map(s=>`<span title="${esc(s.reason)}">${item(s.id,true)}<small>${esc(s.reason)}</small></span>`).join('')}</div>`:''}
+    <div class="mini-tools"><button class="btn compare" data-act="compare">${icon('Scale',17)}So sánh 3 lõi</button>${select('order',orders,order,'Sắp xếp lõi')}<button class="btn" data-act="upload" title="Chọn ảnh chụp thẻ">${icon('ScanLine',16)}</button></div>
     <div class="tabs mini-tabs">${Object.entries(ranks).map(([id,name])=>`<button data-act="tier" data-id="${id}" class="${id===miniTab?'active ':''}${id}">${name}</button>`).join('')}</div>
     <div class="mini-list">${M.searchAugments('',miniTab,hero,'',order).filter(id=>hero.augStats[id]).map(id=>augRow(id)).join('')}</div>
-    <div class="mini-footer">${native?'Alt + F8 ẩn · Alt + F9 quét · Alt + F10 khóa chuột':'Tỉ lệ thắng · Chênh lệch so với tướng (pp)'}</div>`;
+    <div class="mini-footer">${native?'Alt + F8 ẩn · Alt + F9 quét · Alt + F10 khóa chuột':'Tỉ lệ thắng · '+(order==='score'?'Δ hiệu chỉnh (pp)':'Chênh lệch so với tướng (pp)')}</div>`;
 }
 function render(){
   hideTip(); document.body.classList.toggle('mini',mini);
@@ -360,7 +437,10 @@ function augDetails(id){
     ${r.rate==null?`<p class="muted">${id==='1337'?'Lõi được thay thế sau khi hoàn thành nhiệm vụ nên không có dữ liệu cuối trận đáng tin cậy.':'Chưa có thống kê cho tướng này.'}</p>`:
       `<p class="muted">${r.fallback?'Nhóm này chưa có mẫu. Số liệu phía trên dùng tất cả người chơi. ':''}${pct(M.prevalence(sample,id),2)} số trận của ${esc(hero.name)} kết thúc với lõi này.${(r.count||r.allCount)<3000?' Mẫu nhỏ, chỉ nên tham khảo.':''}</p>`}
     <table class="band-table"><thead><tr><th>Nhóm</th><th>Tướng</th><th>Có lõi</th><th>Chênh lệch</th><th>Trận</th></tr></thead><tbody>${table}</tbody></table>
-    <button class="btn primary full" data-act="compare-from" data-id="${id}">${icon('Scale')} ${selected.includes(id)?'Mở so sánh':'Thêm vào so sánh'}</button>
+    <div class="dialog-actions">
+      <button class="btn primary" data-act="compare-from" data-id="${id}">${icon('Scale')} ${selected.includes(id)?'Mở so sánh':'So sánh'}</button>
+      <button class="btn ${held.includes(id)?'on':''}" data-act="toggle-held" data-id="${id}">${icon(held.includes(id)?'Check':'Plus',15)} ${held.includes(id)?'Đã cầm':'Đánh dấu cầm'}</button>
+    </div>
     <p class="muted">Mọi tướng · ${all.count?`${pct(all.rate,2)} thắng trên ${num(all.count)} lượt sở hữu`:'Chưa có mẫu'}. Tỉ lệ chọn chung theo arammayhem.com là ${pct(a.pick,2)}${a.change!=null?' ('+delta(a.change,2)+' so với bản trước)':''}.</p>
     ${id==='3081'?firstItems():''}
     ${top.length?`<h4>Tỉ lệ thắng cao nhất · Từ 3.000 trận có lõi</h4><div class="top-heroes">${top.map(k=>{
@@ -384,11 +464,11 @@ function comparison() {
     const a=A[id], matches=M.searchCombos('',heroId).filter(c=>c.ids.includes(id));
     const warning=r.thin==='too_few'?'Mẫu quá ít so với nhóm':r.allCount&&r.allCount<1000?'Mẫu ít, chỉ tham khảo':count&&count<1000?'Ít trận trong nhóm':'';
     return `<article class="picked ${a.rarity} ${verdict}">
-      <button class="ib remove" data-act="remove" data-id="${id}" aria-label="Bỏ ${esc(a.name)}">${icon('X',16)}</button>
+      <div class="picked-top"><button class="ib hold-mini ${held.includes(id)?'on':''}" data-act="toggle-held" data-id="${id}" title="${held.includes(id)?'Bỏ đánh dấu đã cầm':'Đánh dấu đã chọn trong trận'}" aria-label="Đánh dấu ${esc(a.name)}">${icon(held.includes(id)?'Check':'Plus',14)}</button><button class="ib remove" data-act="remove" data-id="${id}" aria-label="Bỏ ${esc(a.name)}">${icon('X',16)}</button></div>
       <div class="line">${augIcon(id,'sm')}<b>${esc(a.name)}</b></div>
       <div class="stat"><strong>${pct(rate)}</strong> <small>thắng</small> ${delta(r.delta)}
       <span class="verdict">${verdicts[verdict]}</span></div>
-      <div class="pick-data"><span>${gamesLabel(r)}</span>${position?`<b>${ranks[a.rarity]} #${position}/${r.total}</b>`:''}</div>
+      <div class="pick-data"><span>${augTier(r)}${gamesLabel(r)}</span>${position?`<b>${ranks[a.rarity]} #${position}/${r.total}</b>`:''}</div>
       ${warning?`<div class="sample-warning">${warning}</div>`:''}
       ${alternatives[id]?.length>1?select('alias-'+id,Object.fromEntries(alternatives[id].map(k=>[k,A[k].name])),id,'Lõi trùng biểu tượng'):''}
       <details ${mini?'':'open'}><summary>Hiệu ứng${score!=null?' · Δ hiệu chỉnh '+delta(score,2):''}</summary>
@@ -434,22 +514,32 @@ function updateStatus() {
 }
 function preferences() {
   return `<div class="prefs">
-    <h3>Thống kê và lớp phủ</h3>
+    <h3>Thống kê và lối chơi</h3>
     <div class="setting"><b>Nhóm người chơi</b>${select('band',bands,band,'Nhóm người chơi')}</div>
+    <div class="setting"><b>Vị trí Tốc Biến</b>${select('flash',{F:'Phím F',D:'Phím D'},flashSlot,'Vị trí Tốc Biến')}</div>
     <p class="muted">Nhóm do AramHex ước tính trên máy chủ Trung Quốc, áp dụng cho tỉ lệ thắng và hạng tướng, số trận, phép bổ trợ và thống kê lõi.</p>
-    ${native?`<div class="setting"><b>Tự nhận diện trong LoL</b>${select('auto',{'0':'Tắt','1':'Bật'},update.detect?'1':'0','Tự nhận diện')}</div>
-      <p class="muted">Khi bật, ứng dụng định kỳ nhận diện ảnh cửa sổ LoL đang ở phía trước để hiển thị tướng và ba lõi. Bạn vẫn có thể sửa kết quả bằng tay.</p>
-      <div class="setting">Bật hoặc ẩn lớp phủ <kbd>Alt + F8</kbd></div>
-      <div class="setting">Quét ba lõi trên màn hình <kbd>Alt + F9</kbd></div>
-      <div class="setting">Bật hoặc tắt chế độ nhấp xuyên <kbd>Alt + F10</kbd></div>
+    ${native?`<h3>Kết nối LoL &amp; lớp phủ</h3>
+      <div class="setting"><b>Kết nối LCU / Live API</b>${select('lcu',{'1':'Bật','0':'Tắt'},update.lcuEnabled?'1':'0','Kết nối LCU')}</div>
+      <p class="muted">${update.liveConnected?'Đang đọc trận đấu trực tiếp (127.0.0.1:2999).':update.lcuConnected?'Đã kết nối League Client · '+esc(update.phase||'Sẵn sàng'):'Chưa phát hiện League Client. Vẫn có thể tra cứu hoặc quét ảnh.'}</p>
+      <div class="setting"><b>Tự nhập phép bổ trợ</b>${select('auto-spells',{'0':'Tắt','1':'Bật'},update.autoSpells?'1':'0','Tự nhập phép')}</div>
+      <div class="setting"><b>Tự nhận diện thẻ lõi</b>${select('auto',{'0':'Tắt','1':'Bật'},update.detect?'1':'0','Tự nhận diện')}</div>
+      <div class="setting"><b>Tự ẩn khi Alt+Tab</b>${select('auto-hide',{'1':'Bật','0':'Tắt'},update.autoHide?'1':'0','Tự ẩn khi mất focus')}</div>
+      <div class="setting"><b>Thu gọn xuống khay khi đóng</b>${select('tray',{'0':'Tắt','1':'Bật'},update.minimizeToTray?'1':'0','Thu gọn khay hệ thống')}</div>
+      <div class="setting"><b>Kích thước lớp phủ</b>${select('ov-size',{sm:'Gọn (340×500)',md:'Vừa (390×625)',lg:'Lớn (440×720)'},update.overlaySize||'md','Kích thước lớp phủ')}</div>
+      <div class="setting"><b>Vị trí lớp phủ</b>${select('ov-corner',{tr:'Góc trên phải',tl:'Góc trên trái',br:'Góc dưới phải',free:'Tự do'},update.overlayCorner||'tr','Vị trí lớp phủ')}</div>
       <div class="setting"><b>Độ đậm lớp phủ</b>${select('opacity',{'100':'100%','95':'95%','85':'85%','75':'75%','65':'65%'},String(update.opacity||95),'Độ đậm')}</div>
-      <p class="muted">Chọn chế độ cửa sổ hoặc không viền trong Liên Minh. Kéo thanh tiêu đề để di chuyển. Khi nhấp xuyên, mọi thao tác chuột sẽ chuyển xuống trò chơi.</p>
-      ${!update.keys?'<p class="alert">Có phím tắt đang được ứng dụng khác dùng. Hãy kiểm tra phím tắt rồi mở lại.</p>':''}`:'<p class="muted">Mở ARAM-Mayhem-VN.exe để dùng lớp phủ luôn nổi, phím tắt toàn hệ thống và kiểm tra cập nhật tự động.</p>'}
+      <div class="setting">Bật/ẩn lớp phủ <kbd>Alt + F8</kbd></div>
+      <div class="setting">Quét màn hình <kbd>Alt + F9</kbd></div>
+      <div class="setting">Khóa/mở nhấp xuyên <kbd>Alt + F10</kbd></div>
+      <div class="setting"><b>Bộ trang bị LoL</b><button class="btn" data-act="export-items">${icon('Download',15)}Xuất Item Set (${esc(hero.name)})</button></div>
+      <p class="muted">Chỉ dùng LCU API, Live Client Data API (127.0.0.1:2999) và chụp màn hình. Không inject hay đọc bộ nhớ game. Đặt LoL ở chế độ Không viền hoặc Cửa sổ.</p>
+      ${update.badKeys?.length?`<p class="alert">Phím tắt bị trùng: ${esc(update.badKeys.join(', '))}. Hãy tắt phần mềm chiếm phím rồi mở lại.</p>`:!update.keys?'<p class="alert">Có phím tắt đang được ứng dụng khác dùng. Hãy kiểm tra phím tắt rồi mở lại.</p>':''}
+      ${update.debug?'<p class="muted">Chế độ gỡ lỗi đang bật (tìm thấy debug.txt).</p>':''}`:'<p class="muted">Mở ARAM-Mayhem-VN.exe để dùng lớp phủ luôn nổi, kết nối LCU/Live API, phím tắt toàn hệ thống và kiểm tra cập nhật tự động.</p>'}
     <h3>${update.version?'Ứng dụng v'+esc(update.version)+' · ':''}Bản ${D.patch}</h3>
     <p class="muted">Mẫu AramHex ngày ${date(D.sample)} · ARAM Mayhem ngày ${date(D.updated)}</p>
-    ${native?'<p class="muted">Kiểm tra dữ liệu và phiên bản ứng dụng lúc khởi động, sau đó theo lịch bên dưới. Bản ứng dụng mới được áp dụng khi mở lại.</p>':''}
+    ${native?'<p class="muted">Kiểm tra dữ liệu và phiên bản ứng dụng lúc khởi động, sau đó theo lịch bên dưới. Không tự tải lại khi đang chọn tướng hoặc trong trận.</p>':''}
     ${update.releaseFailed?'<p class="muted">Chưa kiểm tra được bản phần mềm trên GitHub. Cập nhật dữ liệu vẫn hoạt động riêng.</p>':''}
-    ${update.available?'<p class="muted">Đã tải v'+esc(update.available)+'. Mở lại để áp dụng.</p>':''}
+    ${update.available?`<div class="setting"><small>Đã tải v${esc(update.available)}.</small><button class="btn primary" data-act="restart">${icon('RefreshCw',15)}Khởi động lại ngay</button></div>`:''}
     ${native?`<div class="setting">Tự kiểm tra ${select('interval',{'1':'Mỗi giờ','3':'Mỗi 3 giờ','6':'Mỗi 6 giờ','12':'Mỗi 12 giờ','24':'Mỗi ngày','0':'Chỉ thủ công'},String(update.interval),'Lịch kiểm tra')}</div>
     <div class="setting" id="status">${updateStatus()}<button class="btn" data-act="update" ${update.kind==='running'?'disabled':''}>${icon('RefreshCw',15)}Kiểm tra ngay</button></div>`:''}
     <p class="muted">${M.heroIDs.length} tướng · ${M.augIDs.length} lõi · ${D.combos.length} combo · ${num(D.matches)} trận trong mẫu TQ.</p>
@@ -493,8 +583,71 @@ async function scanImage(source) {
   }
 }
 function lobbyPanel(){
-  const row=(name,ids)=>!ids.length?'':`<div class="bench-row"><small>${name}</small><div>${ids.map(id=>`<button data-act="hero" data-id="${id}" title="${esc(heroes[id].name)}">${img('portraits',id)}<small>${M.grade(heroes[id].rank)} ${pct(heroes[id].win)}</small></button>`).join('')}</div></div>`;
-  return row('Đồng đội',lobby.team)+row('Có thể chọn',lobby.bench);
+  const analysis=M.analyzeTeam(lobby.team||[],lobby.bench||[],band);
+  const swapOk=native&&update.phase==='ChampSelect'&&update.lcuConnected;
+  const row=(name,ids,canSwap=false)=>!ids?.length?'':`<div class="bench-row"><small>${name}</small><div>${ids.map(id=>{
+    const rec=canSwap?analysis.suggestions.find(s=>s.id===id):null;
+    return `<button class="${rec?'suggest-bench':''}" data-act="hero" data-id="${id}" title="${esc(heroes[id].name)}${rec?.fills.length?' · Bù '+rec.fills.join(', '):''}">${img('portraits',id)}<small>${M.grade(heroes[id].rank)} ${pct(heroes[id].win)}</small>${swapOk&&canSwap?`<span class="swap-tag" data-act="swap-bench" data-id="${id}">Đổi</span>`:''}</button>`;
+  }).join('')}</div></div>`;
+  const gapHtml=analysis.gaps.length?`<div class="comp-gaps">${analysis.gaps.map(g=>chip(esc(g),'warning')).join('')}</div>`:'';
+  const sugHtml=analysis.suggestions.length?`<div class="comp-sug">Gợi ý đổi: ${analysis.suggestions.map(s=>`<b>${esc(heroes[s.id].name)}</b>${s.fills.length?' ('+s.fills.join('/')+')':''}`).join(' · ')}</div>`:'';
+  return `${row('Đồng đội',lobby.team,false)}${row('Ghế chờ',lobby.bench,true)}${gapHtml}${sugHtml}`;
+}
+function startLiveTicker() {
+  if(liveTimer) return;
+  liveTimer=setInterval(()=>{
+    if(!liveData?.inhibitors?.length) {clearInterval(liveTimer);liveTimer=null;return;}
+    const now=Date.now(), elapsed=(now-lastLiveTick)/1000;
+    lastLiveTick=now;
+    liveData.inhibitors=liveData.inhibitors.map(x=>({...x,remaining:Math.max(0,x.remaining-elapsed)})).filter(x=>x.remaining>0);
+    if(liveData.gameTime!=null) liveData.gameTime+=elapsed;
+    const strip=$('.inhib-strip');
+    if(strip) strip.outerHTML=inhibStrip()||'';
+    else if(liveData.inhibitors.length) render();
+  },1000);
+}
+function applyLivePayload(msg) {
+  const mapIds=arr=>(arr||[]).map(x=>M.heroByCode(typeof x==='object'?(x.id||x.code||x.raw):x)).filter(Boolean);
+  const mine=M.heroByCode(msg.mine);
+  const team=mapIds(msg.team);
+  const bench=mapIds(msg.bench);
+  const enemies=(msg.enemies||[]).map(e=>({id:M.heroByCode(e.id||e.code||e.raw),items:(e.items||[]).map(String)})).filter(e=>e.id);
+  const allies=(msg.allies||[]).map(e=>({id:M.heroByCode(e.id||e.code||e.raw),items:(e.items||[]).map(String)})).filter(e=>e.id);
+  const prevPhase=liveData?.phase;
+  liveData={source:msg.source,phase:msg.phase,gameMode:msg.gameMode,gameTime:msg.gameTime||0,team,bench,enemies,allies,inhibitors:msg.inhibitors||[]};
+  lastLiveTick=Date.now();
+  if(liveData.inhibitors.length) startLiveTicker();
+  if(msg.source==='lcu'&&msg.phase==='ChampSelect'&&(team.length||bench.length)){
+    lobby={team,bench,mine:mine||''};
+  }else if(msg.source==='live'){
+    lobby=null;
+  }
+  if(msg.phase&&msg.phase!==prevPhase&&(msg.phase==='ChampSelect'||msg.phase==='None'||msg.phase==='Lobby')){
+    if(msg.phase!=='ChampSelect') lobby=null;
+  }
+  if(msg.source==='lcu'&&msg.phase==='ChampSelect'&&mine&&update.autoSpells&&lastAutoSpellHero!==mine){
+    lastAutoSpellHero=mine;
+    const h=heroes[mine];
+    if(h?.sums?.[0]) send('applySpells:'+spellOrder(h.sums[0]).join('+'));
+  }
+  if(msg.phase!=='ChampSelect') lastAutoSpellHero='';
+  if(mine&&mine!==heroId&&(!popup||popup==='compare')){
+    switchHero(mine,true,false);
+    return;
+  }
+  if(!popup||popup==='settings') render();
+}
+function exportItemSet() {
+  const core=hero.core[0];
+  const blocks=[
+    {type:'Khởi đầu',items:(hero.start[0]?.items||[]).map(id=>({id:String(id),count:1}))},
+    {type:`Cốt lõi (${pct(core.win*100)} thắng)`,items:core.items.map(id=>({id:String(id),count:1}))},
+    {type:'Giày',items:hero.boots.slice(0,3).map(x=>({id:String(x.item),count:1}))},
+    {type:'Tình huống',items:hero.situational.filter(id=>!core.items.includes(id)).slice(0,6).map(id=>({id:String(id),count:1}))}
+  ];
+  if(hero.destiny.length) blocks.push({type:'Vũ Khí Định Mệnh · Món đầu',items:hero.destiny.map(id=>({id:String(id),count:1}))});
+  const payload={code:hero.code,title:`ARAM Mayhem VN · ${hero.name}`,blocks};
+  send('exportItems:'+JSON.stringify(payload));
 }
 async function processScene(msg){
   if(scanBusy)return;
@@ -553,8 +706,15 @@ const actions={
   related:()=>{comboQuery='';comboHero=heroId;comboType='';goTo('combos');},
   role:id=>{role=id;render();},
   'dialog-role':id=>{dialogRole=id;picker();},
-  tier:id=>{miniTab=id;render();},
+  tier:id=>{miniTab=id;save('miniTab',id);render();},
   augment:augDetails, item:id=>detail('item',id), skill:id=>detail('skill',id),sum:id=>detail('sum',id),
+  'toggle-held':toggleHeld,
+  'clear-held':()=>{held=[];save('held',[]);render();},
+  'opacity-cycle':()=>native?send('cycleOpacity'):toast('Chỉ áp dụng cho cửa sổ lớp phủ Windows.'),
+  'apply-spells':()=>{const s=spellOrder(hero.sums[0]);send('applySpells:'+s.join('+'));},
+  'export-items':exportItemSet,
+  'swap-bench':id=>{if(native)send('swapBench:'+id);},
+  restart:()=>send('restart'),
   compare:()=>{compareQuery='';dialogRarity='';quickHint='';comparison();},
   'compare-from':id=>{if(!selected.includes(id)) saveSelections([...selected.slice(0,2),id]);actions.compare();},
   add:id=>{saveSelections([...selected,id]);compareQuery='';quickHint='';comparison();},
@@ -572,7 +732,10 @@ document.addEventListener('click',event=>{
     return;
   }
   const btn=event.target.closest('[data-act]');
-  if(btn){hideTip();actions[btn.dataset.act]?.(btn.dataset.id);}
+  if(btn){
+    if(btn.dataset.act==='swap-bench') event.stopPropagation();
+    hideTip();actions[btn.dataset.act]?.(btn.dataset.id);
+  }
 });
 document.addEventListener('mousedown',e=>{if(e.button===0&&e.target.closest('.mini-drag'))send('drag');});
 document.addEventListener('input',e=>{
@@ -595,10 +758,20 @@ document.addEventListener('change',e=>{
   }
   switch(e.target.id){
     case 'auto':send('auto:'+v);break;
+    case 'lcu':send('lcu:'+v);break;
+    case 'auto-spells':send('autoSpells:'+v);break;
+    case 'auto-hide':send('autoHide:'+v);break;
+    case 'tray':send('tray:'+v);break;
+    case 'ov-size':send('size:'+v);break;
+    case 'ov-corner':send('corner:'+v);break;
+    case 'flash':flashSlot=v;save('flash',v);if(native)send('flash:'+v);render();if(popup==='build')buildDetails();break;
     case 'sample':case 'band':changeBand(v);break;
-    case 'scope':libraryScope=v;$('#library').innerHTML=libraryRows();break;
-    case 'order':order=v;save('order',v);$('#columns').innerHTML=columns();break;
-    case 'r-sort':sort=v;$('#board').innerHTML=rankRows();break;
+    case 'scope':libraryScope=v;if(v!=='hero')libPos=false;render();break;
+    case 'l-sort':libSort=v;save('libSort',v);$('#library').innerHTML=libraryRows();break;
+    case 'l-min':libMin=Number(v)||0;save('libMin',libMin);$('#library').innerHTML=libraryRows();break;
+    case 'l-pos':libPos=v==='1';save('libPos',libPos);$('#library').innerHTML=libraryRows();break;
+    case 'order':order=v;save('order',v);if(mini)render();else $('#columns').innerHTML=columns();break;
+    case 'r-sort':sort=v;save('sort',v);$('#board').innerHTML=rankRows();break;
     case 'rarity':rarity=v;$('#library').innerHTML=libraryRows();break;
     case 'tag':tag=v;$('#library').innerHTML=libraryRows();break;
     case 'c-hero':comboHero=v;$('#combos').innerHTML=comboRows();break;
@@ -631,14 +804,15 @@ window.addEventListener('paste',e=>{
   if(image){e.preventDefault();scanImage(image);}
 });
 window.addEventListener('storage',e=>{
-  if(!['vn.champion','vn.band','vn.favorites','vn.compare','vn.recent','vn.order'].includes(e.key))return;
+  if(!['vn.champion','vn.band','vn.favorites','vn.compare','vn.recent','vn.order','vn.held','vn.flash'].includes(e.key))return;
   order=read('order','win');
+  flashSlot=read('flash','F')==='D'?'D':'F';
   heroId=validHero(read('champion','157'));band=read('band','all');
   heroes=M.views[band];hero=heroes[heroId];
-  favorites=read('favorites',[]);selected=read('compare',[]).filter(k=>A[k]);recent=read('recent',[]);
+  favorites=read('favorites',[]);selected=read('compare',[]).filter(k=>A[k]);recent=read('recent',[]);held=read('held',[]).filter(k=>A[k]);
   if(e.key==='vn.champion')dismiss();
   else if(popup==='compare')comparison();
-  else if(e.key==='vn.band'&&popup==='augment')augDetails($('.full',modal).dataset.id);
+  else if(e.key==='vn.band'&&popup==='augment')augDetails($('.full',modal)?.dataset.id||$('[data-act="compare-from"]',modal)?.dataset.id);
   else if(e.key==='vn.band'&&popup==='build')buildDetails();
   else if(e.key==='vn.band'&&popup==='settings')settings();
   render();
@@ -647,6 +821,7 @@ native?.addEventListener('message',e=>{
   const msg=e.data;
   if(msg.type==='state'){
     update={...update,...msg};
+    if(msg.flashSlot==='D'||msg.flashSlot==='F'){flashSlot=msg.flashSlot;save('flash',flashSlot);}
     if(msg.checked)save('checked',msg.checked);
     $('#header').innerHTML=head();
     if(popup==='settings'){
@@ -658,6 +833,8 @@ native?.addEventListener('message',e=>{
       if($('.mini-footer'))$('.mini-footer').textContent=msg.locked?'Đang nhấp xuyên · Alt + F10 để thao tác':'Alt + F8 ẩn · Alt + F9 quét · Alt + F10 nhấp xuyên';
     }
   }
+  if(msg.type==='live') applyLivePayload(msg);
+  if(msg.type==='actionResult') toast(msg.text);
   if(msg.type==='capture') {
     if(msg.scene==='lobby'||msg.automatic) processScene(msg);
     else {lobby=null;scanImage(msg.value);}

@@ -22,8 +22,10 @@ DEPS={
 }
 
 
-def compile_cs(source,target,refs,extra=()):
-    inputs=[str(ROOT/'windows'/source),str(CACHE/'version.cs')]
+def compile_cs(sources,target,refs,extra=()):
+    if isinstance(sources,str):
+        sources=[sources]
+    inputs=[str(ROOT/'windows'/s) for s in sources]+[str(CACHE/'version.cs')]
     cmd=[str(CSC),'/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+',
          '/out:'+str(target),'/win32icon:'+str(ROOT/'windows'/'mayhem.ico')]
     subprocess.run(cmd+['/r:'+str(r) for r in refs]+list(extra)+inputs,check=True,cwd=ROOT)
@@ -47,7 +49,7 @@ def build():
     (BIN/'python'/'python313._pth').write_text('python313.zip\n.\n../tools\n',encoding='ascii')
     (CACHE/'version.cs').write_text('[assembly: System.Reflection.AssemblyVersion("'+VERSION+'")]\n'
         '[assembly: System.Reflection.AssemblyProduct("ARAM Mayhem VN")]\n',encoding='utf-8')
-    compile_cs("Mayhem.cs",BIN/'Mayhem.exe',
+    compile_cs(["Mayhem.cs","LiveClient.cs"],BIN/'Mayhem.exe',
                ['System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll',
                 'System.Web.Extensions.dll']+[BIN/f for f in libs])
     launcher_refs=['System.dll','System.Windows.Forms.dll','System.IO.Compression.dll',

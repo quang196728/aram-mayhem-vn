@@ -1,5 +1,17 @@
 # Lịch sử phát hành
 
+## 2.0.0
+
+**Kết nối LCU + Live Client Data API (127.0.0.1:2999), phân tích đội hình/khắc chế & nâng cấp overlay kiểu OP.GG**
+
+- Tích hợp **LCU API (`lockfile`)** tự nhận diện sảnh chọn tướng (tướng đang cầm, đồng đội, ghế chờ `benchChampions`), không phụ thuộc skin hay độ phân giải. Phân tích đội hình ta (thiếu Đỡ đòn, Phép, Vật lý, Hỗ trợ...) và gợi ý đổi tướng từ ghế chờ (có nút **Đổi** trực tiếp khi đang trong sảnh chọn tướng).
+- Tích hợp **Live Client Data API (`127.0.0.1:2999`)** đọc 10 tướng và trang bị trong trận để **gợi ý đồ khắc chế đội địch** (Chống hồi máu, Kháng Phép, Giáp, Xuyên Giáp/KP) và **đếm ngược hồi sinh nhà lính** (`InhibKilled`).
+- Thêm tùy chọn **Vị trí Tốc Biến (`F`/`D`)**, nút **Đặt phép** (hoặc tự đặt phép khi bật trong Cài đặt) và **Xuất Item Set** trực tiếp vào cửa hàng LoL (`Config\Champions\<Code>\Recommended\ARAM-Mayhem-VN.json`).
+- Thêm **System Tray (khay hệ thống)**, tùy chọn thu gọn xuống khay khi bấm `×`, tự ẩn lớp phủ khi `Alt + Tab`, 3 cỡ lớp phủ (`Gọn`/`Vừa`/`Lớn`), 4 vị trí neo góc, nút đổi nhanh độ đậm nền trên thanh tiêu đề overlay, và nút **Khởi động lại ngay** khi đã tải bản cập nhật mới.
+- Thêm **nhãn bậc lõi (`S/A/B/C/D`)**, **theo dõi lõi đang cầm (X/4)** để báo ngay combo `arammayhem.com` đang đủ hoặc thiếu 1 lõi, sắp xếp và lọc nâng cao ở **Thư viện lõi** (`Tỉ lệ thắng`, `Số trận / lượt`, `Tỉ lệ chọn chung`, `Biến động bản`, `≥ 3.000 trận`, `Chỉ +pp > 0`).
+- Chặn tự cập nhật/tải lại giao diện khi đang ở sảnh chọn tướng hoặc trong trận. Báo chi tiết phím tắt bị trùng và hỗ trợ cờ gỡ lỗi `debug.txt`.
+- Sửa lỗi bản Windows `.exe` bỏ qua `references.js` trên `https://aramvn.invalid/`, tối ưu tái sử dụng canvas và hỗ trợ nhận diện khung 4 thẻ; sửa lệch hiển thị `Δ hiệu chỉnh` trên overlay và lỗi bỏ sót `rawChampionName` khi `code` rỗng.
+
 ## 1.1.0
 
 **Hiển thị đầy đủ tỉ lệ thắng và số liệu theo kiểu AramHex**

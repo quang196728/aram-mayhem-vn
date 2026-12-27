@@ -1,6 +1,6 @@
 'use strict';
 globalThis.MayhemModel = function createModel(data) {
-  const {champions, augments, combos} = data;
+  const {champions, augments, combos, items={}} = data;
   const fold = text => String(text ?? '').toLowerCase().normalize('NFD')
     .replace(/\p{M}/gu, '').replaceAll('đ','d').replace(/[^a-z0-9]+/g, '');
   const lookup = (names, query) => !query || names.some(name => name.includes(query));
@@ -42,6 +42,108 @@ globalThis.MayhemModel = function createModel(data) {
     const q=rank/total;
     return q<=.1?'S':q<=.3?'A':q<=.6?'B':q<=.85?'C':'D';
   };
+  const augGrade=stat=>stat?.position&&stat?.total?grade(stat.position,stat.total):'';
+  const codeMap=new Map(heroIDs.map(id=>[champions[id].code.toLowerCase(),id]));
+  const heroByCode=raw=>{
+    if(!raw) return null;
+    if(champions[String(raw)]) return String(raw);
+    const cleaned=String(raw).replace(/^game_character_displayname_/i,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
+    return codeMap.get(cleaned)??heroIDs.find(id=>fold(champions[id].name)===fold(raw))??null;
+  };
+  const orderSpells=(ids,flashSlot='F')=>{
+    if(!Array.isArray(ids)||ids.length!==2||!ids.includes('4')) return ids;
+    const other=ids.find(k=>k!=='4');
+    return flashSlot==='D'?['4',other]:[other,'4'];
+  };
+  const GW_ITEMS=['3033','3165','3075','6609'];
+  const GW_ALL=new Set([...GW_ITEMS,'3123','3916','3076']);
+  const HEAL_ROLES=new Set(['Hỗ trợ']);
+  const HEAL_CODES=new Set(['Aatrox','Briar','DrMundo','Fiddlesticks','Kayn','Soraka','Swain','Sylas','Vladimir','Warwick','Yuumi','Zac','Nami','Sona','Milio','Senna','Irelia','Volibear']);
+  function analyzeTeam(teamIds=[],benchIds=[],band='all') {
+    const rows=views[band]??champions;
+    const valid=teamIds.map(String).filter(id=>rows[id]);
+    const counts={'Đỡ đòn':0,'Đấu sĩ':0,'Pháp sư':0,'Xạ thủ':0,'Sát thủ':0,'Hỗ trợ':0};
+    for(const id of valid) for(const r of rows[id].roles) if(Object.hasOwn(counts,r)) counts[r]++;
+    const gaps=[];
+    if(valid.length>=3){
+      if(counts['Đỡ đòn']===0) gaps.push('Thiếu Đỡ đòn');
+      if(counts['Pháp sư']===0) gaps.push('Thiếu sát thương Phép');
+      if(counts['Xạ thủ']===0&&counts['Đấu sĩ']===0) gaps.push('Thiếu sát thương vật lý');
+      if(counts['Xạ thủ']>=3) gaps.push('Quá nhiều Xạ thủ');
+      if(counts['Pháp sư']>=3) gaps.push('Quá nhiều Pháp sư');
+      if(counts['Hỗ trợ']===0) gaps.push('Thiếu Hỗ trợ');
+    }
+    const bench=[...new Set(benchIds.map(String).filter(id=>rows[id]&&!valid.includes(id)))];
+    const suggestions=bench.map(id=>{
+      const h=rows[id], fills=[];
+      let bonus=0;
+      if(counts['Đỡ đòn']===0&&h.roles.includes('Đỡ đòn')){bonus+=3;fills.push('Đỡ đòn');}
+      if(counts['Pháp sư']===0&&h.roles.includes('Pháp sư')){bonus+=2;fills.push('Phép');}
+      if(counts['Xạ thủ']===0&&h.roles.includes('Xạ thủ')){bonus+=1.5;fills.push('Xạ thủ');}
+      if(counts['Hỗ trợ']===0&&h.roles.includes('Hỗ trợ')){bonus+=1;fills.push('Hỗ trợ');}
+      return {id,win:h.win,rank:h.rank,grade:grade(h.rank),bonus,fills,score:h.win+bonus};
+    }).sort((a,b)=>b.score-a.score||a.rank-b.rank).slice(0,3);
+    return {counts,gaps,suggestions};
+  }
+  function analyzeEnemies(enemyList=[],hero=null) {
+    let ad=0,ap=0,tanks=0,healers=0;
+    for(const e of enemyList){
+      const id=heroByCode(e.id??e.code??e.name);
+      const h=id?champions[id]:null;
+      const bought=(e.items||[]).map(String).filter(k=>items[k]);
+      let itemAd=0,itemAp=0,itemTank=0,itemHeal=0;
+      for(const k of bought){
+        const st=items[k].stats||[];
+        if(st.some(s=>/Sức Mạnh Công Kích|Sát Lực|Chí Mạng/i.test(s))) itemAd++;
+        if(st.some(s=>/Sức Mạnh Phép Thuật/i.test(s))) itemAp++;
+        if(st.some(s=>/\bGiáp\b|Kháng Phép/i.test(s)&&!/Xuyên/i.test(s))) itemTank++;
+        if(st.some(s=>/Hút Máu|Hồi Máu|Sức Mạnh Hồi Máu/i.test(s))||GW_ALL.has(k)) itemHeal++;
+      }
+      if(itemAp>itemAd) ap++;
+      else if(itemAd>itemAp) ad++;
+      else if(h){
+        if(h.roles.includes('Pháp sư')||h.roles.includes('Hỗ trợ')) ap++;
+        else ad++;
+      }
+      if(itemTank>=2||(h&&h.roles.includes('Đỡ đòn'))) tanks++;
+      if(itemHeal>=1||(h&&(HEAL_CODES.has(h.code)||h.roles.some(r=>HEAL_ROLES.has(r))))) healers++;
+    }
+    const tags=[];
+    if(healers>=2) tags.push({kind:'gw',label:'Đội địch nhiều hồi máu'});
+    if(ap>=3) tags.push({kind:'mr',label:`Địch thiên Phép (${ap} AP)`});
+    if(ad>=3) tags.push({kind:'armor',label:`Địch thiên Vật lý (${ad} AD)`});
+    if(tanks>=2) tags.push({kind:'pen',label:`Địch nhiều Đỡ đòn (${tanks})`});
+    const isAp=hero?.roles?.includes('Pháp sư');
+    const isTank=hero?.roles?.includes('Đỡ đòn');
+    const isArmorItem=id=>(items[id]?.stats||[]).some(s=>/\bGiáp\b/i.test(s)&&!/Xuyên Giáp/i.test(s));
+    const isMrItem=id=>(items[id]?.stats||[]).some(s=>/Kháng Phép/i.test(s)&&!/Xuyên Kháng Phép/i.test(s));
+    const isPenItem=id=>(items[id]?.stats||[]).some(s=>isAp?/Xuyên Kháng Phép/i.test(s):/Xuyên Giáp/i.test(s));
+    const suggested=[];
+    const pushUnique=(id,reason)=>{
+      if(id&&items[id]&&!suggested.some(x=>x.id===id)) suggested.push({id,reason});
+    };
+    const pool=hero?.situational||[];
+    if(healers>=2){
+      const gwFromPool=pool.find(id=>GW_ITEMS.includes(id));
+      pushUnique(gwFromPool??(isTank?'3075':isAp?'3165':'3033'),'Chống hồi máu');
+    }
+    if(ap>=3){const x=pool.find(isMrItem);if(x)pushUnique(x,'Kháng Phép');}
+    if(ad>=3){const x=pool.find(isArmorItem);if(x)pushUnique(x,'Giáp');}
+    if(tanks>=2){const x=pool.find(isPenItem);if(x)pushUnique(x,isAp?'Xuyên KP':'Xuyên Giáp');}
+    return {ad,ap,tanks,healers,tags,suggested:suggested.slice(0,4)};
+  }
+  function matchCombos(heroId,heldIds=[]) {
+    const held=new Set(heldIds.map(String).filter(id=>augments[id]));
+    const rows=combos.filter(c=>c.hero===String(heroId));
+    const complete=[],almost=[];
+    for(const c of rows){
+      if(!c.ids.length) continue;
+      const missing=c.ids.filter(id=>!held.has(id));
+      if(missing.length===0) complete.push(c);
+      else if(c.ids.length>=2&&missing.length===1&&held.size>0) almost.push({combo:c,missingId:missing[0]});
+    }
+    return {complete,almost};
+  }
   const computed = new WeakMap();
   // Based on AramHex recommend.py (MIT). Rates stay raw. The recommendation
   // shrinks small samples towards the champion's baseline and blends bands.
@@ -89,21 +191,25 @@ globalThis.MayhemModel = function createModel(data) {
       return rows[a].rank-rows[b].rank;
     });
   }
-  function searchAugments(query='', rarity='', hero=null, tag='', order='win') {
+  function searchAugments(query='', rarity='', hero=null, tag='', order='win', opts={}) {
     const q = fold(query);
-    const ids = augIDs.filter(id => (!rarity || augments[id].rarity===rarity) &&
-      (!tag || augments[id].tags.includes(tag)) && lookup(augWords[id],q));
+    const minGames=opts.minGames||0, positiveOnly=!!opts.positiveOnly;
     const row=id=>hero ? stats(hero,id) : overall[id];
-    const value=x=>order==='games'?x.count:order==='score'?x.score:x.rate;
+    const ids = augIDs.filter(id => (!rarity || augments[id].rarity===rarity) &&
+      (!tag || augments[id].tags.includes(tag)) && lookup(augWords[id],q) &&
+      (!minGames || row(id).count>=minGames) &&
+      (!positiveOnly || !hero || (row(id).delta!=null && row(id).delta>0)));
+    const value=x=>order==='games'?x.count:order==='score'?x.score:order==='pick'?(augments[x.id]?.pick??-1):order==='change'?(augments[x.id]?.change??-999):x.rate;
     // Keep noisy outliers such as a solitary win below well-sampled results.
-    const bucket=x=>x.rate==null?3:!x.count?2:x.count<3000?1:0;
+    const bucket=x=>order==='pick'||order==='change'?0:x.rate==null?3:!x.count?2:x.count<3000?1:0;
     return ids.sort((a,b)=>{
       if(q) {
         const score = id => augWords[id].includes(q) ? 0 : augWords[id].some(s=>s.startsWith(q)) ? 1 : 2;
         if(score(a)!==score(b)) return score(a)-score(b);
       }
       const left=row(a), right=row(b);
-      return bucket(left)-bucket(right) || value(right)-value(left) || right.count-left.count || byName(augments[a].name,augments[b].name);
+      const lv=value({...left,id:a}), rv=value({...right,id:b});
+      return bucket(left)-bucket(right) || rv-lv || right.count-left.count || byName(augments[a].name,augments[b].name);
     });
   }
   function searchCombos(query='',hero='',tag='') {
@@ -133,5 +239,5 @@ globalThis.MayhemModel = function createModel(data) {
     }
     return rows;
   }
-  return {fold, views, stats, overall, grade, heroIDs, augIDs, searchHeroes, searchAugments, searchCombos, compare, prevalence};
+  return {fold, views, stats, overall, grade, augGrade, heroByCode, orderSpells, analyzeTeam, analyzeEnemies, matchCombos, heroIDs, augIDs, searchHeroes, searchAugments, searchCombos, compare, prevalence};
 };

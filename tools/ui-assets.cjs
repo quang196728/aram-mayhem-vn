@@ -30,7 +30,7 @@ const names = ('Swords Trophy Layers3 Combine Crosshair Hexagon Sparkles Picture
   'Expand Shrink ExternalLink CheckCheck MoreHorizontal Boxes ShieldHalf Bolt Sword WandSparkles '+
   'CirclePlus CircleX Keyboard Tag Crown Gem Gamepad2 Monitor Play CircleCheck Flame MousePointer2 '+
   'BadgeInfo Filter Maximize2 Minimize2 Pin PinOff ListFilter Command Upload Eye Users History Award '+
-  'CircleDot Dices RefreshCw ArrowUpDown ChartColumnIncreasing Hand HeartHandshake Footprints').split(' ');
+  'CircleDot Dices RefreshCw ArrowUpDown ChartColumnIncreasing Hand HeartHandshake Footprints Contrast Download').split(' ');
 const icons = {};
 for (const name of names) {
   if (!lucide[name]) throw Error(name);
