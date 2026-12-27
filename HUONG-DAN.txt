@@ -1,0 +1,22 @@
+ARAM MAYHEM VN 1.0.0  |  Trợ lý ARAM Hỗn Loạn
+
+Giải nén toàn bộ rồi mở ARAM-Mayhem-VN.exe ở thư mục ngoài cùng.
+Dùng Windows 10/11 x64, .NET Framework 4.8 và Microsoft Edge WebView2 Runtime.
+Trong Liên Minh, đặt chế độ hiển thị Không viền hoặc Cửa sổ.
+
+Alt + F8     Bật / ẩn lớp phủ
+Alt + F9     Quét khi đang ở cửa sổ LoL
+Alt + F10    Bật / tắt nhấp xuyên lớp phủ
+/            Tìm tướng trong công cụ
+C            So sánh ba lõi
+Ctrl + V     Dán ảnh chụp ba thẻ trong công cụ
+Esc          Đóng hộp thoại
+
+Nhấn bánh răng để bật tự nhận diện tướng và ba lõi, tùy chỉnh độ đậm, nhóm người chơi và cập nhật. Kéo thanh tiêu đề lớp phủ để di chuyển. Khi thu nhỏ cửa sổ chính, lớp phủ vẫn hoạt động. Đóng cửa sổ chính để thoát ứng dụng.
+
+Mỗi tỉ lệ bên cạnh lõi cho biết tần suất tướng giữ lõi cuối trận. Biểu tượng giống nhau, trang phục và độ phân giải có thể làm nhận diện sai. Kiểm tra kết quả và chọn lại tên nếu cần.
+
+Dữ liệu sẽ được kiểm tra khi mở ứng dụng và mỗi 3 giờ. Bạn có thể đổi lịch trong Cài đặt. Bản phần mềm mới được áp dụng ở lần mở tiếp theo.
+Công cụ chỉ dành cho mục đích phi thương mại. Xem NOTICE.md để biết nguồn.
+
+https://github.com/quang196728/aram-mayhem-vn
