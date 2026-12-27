@@ -62,28 +62,12 @@ globalThis.MayhemModel = function createModel(data) {
   function analyzeTeam(teamIds=[],benchIds=[],band='all') {
     const rows=views[band]??champions;
     const valid=teamIds.map(String).filter(id=>rows[id]);
-    const counts={'Đỡ đòn':0,'Đấu sĩ':0,'Pháp sư':0,'Xạ thủ':0,'Sát thủ':0,'Hỗ trợ':0};
-    for(const id of valid) for(const r of rows[id].roles) if(Object.hasOwn(counts,r)) counts[r]++;
-    const gaps=[];
-    if(valid.length>=3){
-      if(counts['Đỡ đòn']===0) gaps.push('Thiếu Đỡ đòn');
-      if(counts['Pháp sư']===0) gaps.push('Thiếu sát thương Phép');
-      if(counts['Xạ thủ']===0&&counts['Đấu sĩ']===0) gaps.push('Thiếu sát thương vật lý');
-      if(counts['Xạ thủ']>=3) gaps.push('Quá nhiều Xạ thủ');
-      if(counts['Pháp sư']>=3) gaps.push('Quá nhiều Pháp sư');
-      if(counts['Hỗ trợ']===0) gaps.push('Thiếu Hỗ trợ');
-    }
     const bench=[...new Set(benchIds.map(String).filter(id=>rows[id]&&!valid.includes(id)))];
     const suggestions=bench.map(id=>{
-      const h=rows[id], fills=[];
-      let bonus=0;
-      if(counts['Đỡ đòn']===0&&h.roles.includes('Đỡ đòn')){bonus+=3;fills.push('Đỡ đòn');}
-      if(counts['Pháp sư']===0&&h.roles.includes('Pháp sư')){bonus+=2;fills.push('Phép');}
-      if(counts['Xạ thủ']===0&&h.roles.includes('Xạ thủ')){bonus+=1.5;fills.push('Xạ thủ');}
-      if(counts['Hỗ trợ']===0&&h.roles.includes('Hỗ trợ')){bonus+=1;fills.push('Hỗ trợ');}
-      return {id,win:h.win,rank:h.rank,grade:grade(h.rank),bonus,fills,score:h.win+bonus};
-    }).sort((a,b)=>b.score-a.score||a.rank-b.rank).slice(0,3);
-    return {counts,gaps,suggestions};
+      const h=rows[id];
+      return {id,win:h.win,rank:h.rank,grade:grade(h.rank)};
+    }).sort((a,b)=>a.rank-b.rank||b.win-a.win).slice(0,3);
+    return {suggestions};
   }
   function analyzeEnemies(enemyList=[],hero=null) {
     let ad=0,ap=0,tanks=0,healers=0;

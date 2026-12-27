@@ -587,11 +587,10 @@ function lobbyPanel(){
   const swapOk=native&&update.phase==='ChampSelect'&&update.lcuConnected;
   const row=(name,ids,canSwap=false)=>!ids?.length?'':`<div class="bench-row"><small>${name}</small><div>${ids.map(id=>{
     const rec=canSwap?analysis.suggestions.find(s=>s.id===id):null;
-    return `<button class="${rec?'suggest-bench':''}" data-act="hero" data-id="${id}" title="${esc(heroes[id].name)}${rec?.fills.length?' · Bù '+rec.fills.join(', '):''}">${img('portraits',id)}<small>${M.grade(heroes[id].rank)} ${pct(heroes[id].win)}</small>${swapOk&&canSwap?`<span class="swap-tag" data-act="swap-bench" data-id="${id}">Đổi</span>`:''}</button>`;
+    return `<button class="${rec?'suggest-bench':''}" data-act="hero" data-id="${id}" title="${esc(heroes[id].name)} · Bậc ${M.grade(heroes[id].rank)} · ${pct(heroes[id].win)} thắng · #${heroes[id].rank}">${img('portraits',id)}<small>${M.grade(heroes[id].rank)} ${pct(heroes[id].win)}</small>${swapOk&&canSwap?`<span class="swap-tag" data-act="swap-bench" data-id="${id}">Đổi</span>`:''}</button>`;
   }).join('')}</div></div>`;
-  const gapHtml=analysis.gaps.length?`<div class="comp-gaps">${analysis.gaps.map(g=>chip(esc(g),'warning')).join('')}</div>`:'';
-  const sugHtml=analysis.suggestions.length?`<div class="comp-sug">Gợi ý đổi: ${analysis.suggestions.map(s=>`<b>${esc(heroes[s.id].name)}</b>${s.fills.length?' ('+s.fills.join('/')+')':''}`).join(' · ')}</div>`:'';
-  return `${row('Đồng đội',lobby.team,false)}${row('Ghế chờ',lobby.bench,true)}${gapHtml}${sugHtml}`;
+  const sugHtml=analysis.suggestions.length?`<div class="comp-sug">Gợi ý theo bậc: ${analysis.suggestions.map(s=>`${grade(heroes[s.id])} <b>${esc(heroes[s.id].name)}</b> (${pct(s.win)})`).join(' · ')}</div>`:'';
+  return `${row('Đồng đội',lobby.team,false)}${row('Ghế chờ',lobby.bench,true)}${sugHtml}`;
 }
 function startLiveTicker() {
   if(liveTimer) return;

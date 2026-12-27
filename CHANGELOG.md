@@ -1,5 +1,9 @@
 # Lịch sử phát hành
 
+## 2.0.1
+
+- Gợi ý tướng ở ghế chờ (bench) giờ **chỉ xếp theo bậc (`S/A/B/C/D`) và thứ hạng/tỉ lệ thắng**, bỏ cảnh báo thiếu vai trò và điểm cộng theo vai trò vì trong ARAM Hỗn Loạn mỗi tướng có thể lên nhiều lối chơi khác nhau.
+
 ## 2.0.0
 
 **Kết nối LCU + Live Client Data API (127.0.0.1:2999), phân tích đội hình/khắc chế & nâng cấp overlay kiểu OP.GG**

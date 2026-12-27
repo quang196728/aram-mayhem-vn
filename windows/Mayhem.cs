@@ -582,7 +582,7 @@ namespace AramVn {
       await Task.Delay(200);
       string lobbyText=await Web.CoreWebView2.ExecuteScriptAsync("document.querySelector('.home-lobby')?document.querySelector('.home-lobby').innerText:''");
       Program.Log("LobbyMock "+lobbyText);
-      if(!lobbyText.Contains("Thiếu Đỡ đòn")||!lobbyText.Contains("Malphite"))throw new Exception("Missing team comp analysis");
+      if(!lobbyText.Contains("Gợi ý theo bậc")||!lobbyText.Contains("Alistar")||lobbyText.Contains("Thiếu Đỡ đòn"))throw new Exception("Missing tier-based bench ranking");
       var liveSnap=new LiveSnapshot{LiveConnected=true,Source="live",Phase="InProgress",GameMode="ARAM"};
       LiveClient.ParseAllGameDataJson("{\"gameData\":{\"gameTime\":600,\"gameMode\":\"ARAM\"},\"activePlayer\":{\"riotId\":\"Me#VN\"},\"allPlayers\":[{\"riotId\":\"Me#VN\",\"team\":\"ORDER\",\"rawChampionName\":\"game_character_displayname_Yasuo\",\"items\":[]},{\"riotId\":\"E1#VN\",\"team\":\"CHAOS\",\"rawChampionName\":\"game_character_displayname_Soraka\",\"items\":[{\"itemID\":3165}]},{\"riotId\":\"E2#VN\",\"team\":\"CHAOS\",\"rawChampionName\":\"game_character_displayname_Vladimir\",\"items\":[{\"itemID\":3165}]},{\"riotId\":\"E3#VN\",\"team\":\"CHAOS\",\"rawChampionName\":\"game_character_displayname_Ahri\",\"items\":[{\"itemID\":3089}]}],\"events\":{\"Events\":[{\"EventName\":\"InhibKilled\",\"EventTime\":500,\"InhibKilled\":\"Barracks_T2_C1\"}]}}",liveSnap);
       if(liveSnap.Enemies.Count!=3||liveSnap.Inhibitors.Count!=1)throw new Exception("LiveClient 2999 parse failed");

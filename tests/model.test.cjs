@@ -120,9 +120,12 @@ test('Phân tích đội hình, khắc chế địch, ghép combo đang cầm, �
   assert.deepEqual(m.orderSpells(['4','32'],'D'),['4','32']);
   assert.deepEqual(m.orderSpells(['4','32'],'F'),['32','4']);
   assert.deepEqual(m.orderSpells(['32','4'],'D'),['4','32']);
-  const comp=m.analyzeTeam(['157','222','103','51'],['54','12']);
-  assert(comp.gaps.includes('Thiếu Đỡ đòn'));
-  assert(comp.suggestions.some(s=>s.id==='54'&&s.fills.includes('Đỡ đòn')));
+  const comp=m.analyzeTeam(['157','222','103','51'],['54','12','157']);
+  assert.equal(comp.gaps,undefined);
+  assert(!comp.suggestions.some(s=>s.id==='157'));
+  assert(comp.suggestions.length===2&&comp.suggestions[0].rank<=comp.suggestions[1].rank);
+  assert.equal(comp.suggestions[0].id,'12');
+  assert.equal(comp.suggestions[1].id,'54');
   const enemy=m.analyzeEnemies([
     {raw:'game_character_displayname_Soraka',items:['3165']},
     {raw:'game_character_displayname_Vladimir',items:['3165']},

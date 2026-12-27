@@ -1,4 +1,4 @@
-ARAM MAYHEM VN 2.0.0  |  Trợ lý ARAM Hỗn Loạn
+ARAM MAYHEM VN 2.0.1  |  Trợ lý ARAM Hỗn Loạn
 
 Giải nén toàn bộ rồi mở ARAM-Mayhem-VN.exe ở thư mục ngoài cùng.
 Dùng Windows 10/11 x64, .NET Framework 4.8 và Microsoft Edge WebView2 Runtime.
