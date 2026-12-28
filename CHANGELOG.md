@@ -1,5 +1,12 @@
 # Lịch sử phát hành
 
+## 2.3.0
+
+- **Sảnh chọn tướng** giữ nguyên ô khi client gửi lại danh sách theo thứ tự khác. Đội đã chọn và ghế chờ ở hai vùng riêng, có tên, bậc và tỉ lệ thắng. Viền vàng đánh dấu bạn, viền xanh đánh dấu tối đa ba tướng có hạng cao nhất trên ghế chờ. Tắt quét ảnh tự động ở sảnh. Nếu mất kết nối LCU, nhấn **Alt + F9** để quét thủ công.
+- **Lõi → Q W E R** hiển thị bậc và tỉ lệ thắng theo tướng. Phân biệt HEAVY, POWER, THRASH và DOOM cùng các lõi dùng chung hình bằng tên thẻ. Tên của một số lõi gắn với chiêu cố định có thể nhận diện ngoại tuyến khi không có Windows OCR.
+- **Gói chỉ số** được đối chiếu với 35 biểu tượng mảnh chỉ số. Chế độ gọn không tự mở bảng so sánh khi còn tên chưa xác định. Khi một thẻ thay đổi, ứng dụng kiểm tra lại trước khi thay kết quả cũ.
+- **Lên đồ** có tab riêng trong trận. Chọn bộ để xem thứ tự mua, tên món, tỉ lệ thắng, đồ khởi đầu, giày, phép bổ trợ và kỹ năng. Nút xuất sử dụng đúng bộ đang xem.
+
 ## 2.2.0
 
 - Tự mở lớp phủ ở sảnh chọn tướng khi kết nối được League Client. Nhận sự kiện đổi tướng và ghế chờ qua WebSocket, có kiểm tra định kỳ dự phòng. Lớp phủ bám theo cửa sổ LoL khi chọn vị trí neo góc.

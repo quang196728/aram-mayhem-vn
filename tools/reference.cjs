@@ -16,17 +16,26 @@ server.listen(0,'127.0.0.1',async()=>{
   try{
     const p=await browser.newPage();
     await p.goto('http://127.0.0.1:'+server.address().port+'/index.html');
-    const data=await p.evaluate(async()=>{
-      const result={version:ARAM.version};
-      for(const group of ['augments','portraits']){
-        const rows=await MayhemScanner.makeBank(group);
+    const shards=process.argv.includes('--anvils');
+    let ref=null;
+    if(shards){
+      const dir=path.resolve(root,'../.cache/anvils');
+      const {patch,names}=JSON.parse(fs.readFileSync(path.join(dir,'files.json')));
+      ref={patch,files:names.map(name=>[name,'data:image/png;base64,'+fs.readFileSync(path.join(dir,patch,name)).toString('base64')])};
+    }
+    const data=await p.evaluate(async ref=>{
+      const result=ref?{patch:ref.patch}:{version:ARAM.version};
+      for(const group of ref?['excluded']:['augments','portraits']){
+        const rows=await MayhemScanner.makeBank(group,ref?.files);
         result[group]=rows.map(({id,v})=>{
           const scale=125/Math.max(...v.map(Math.abs));
           return [id,btoa(String.fromCharCode(...Array.from(v,x=>Math.round(x*scale)+128)))];
         });
       }
       return result;
-    });
-    fs.writeFileSync(path.join(root,'references.js'),'globalThis.referenceData='+JSON.stringify(data)+';\n');
+    },ref);
+    const file=shards?'stat-icons.js':'references.js';
+    const target=shards?'statIcons':'referenceData';
+    fs.writeFileSync(path.join(root,file),'globalThis.'+target+'='+JSON.stringify(data)+';\n');
   }finally{await browser.close();server.close();}
 });

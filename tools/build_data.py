@@ -23,6 +23,8 @@ def augments():
     strings = read("vi")["entries"]
     public_rows = read("latest/augments")["rows"]
     catalog, codes = {}, {}
+    fixed = {'ARAM_BreadAndButter': 'Q', 'ARAM_BreadAndJam': 'W', 'ARAM_BreadAndCheese': 'E',
+             **{'GoH_PentakillAug_' + letter: letter for letter in 'QWER'}}
     # King Me is available but not counted as held after it transforms.
     current_ids = set(raw) | ({'1337'} & definitions.keys())
     for key in sorted(current_ids, key=int):
@@ -38,7 +40,9 @@ def augments():
         rarity = info["rarity"][1:].lower()
         if raw.get(key, {}).get("rarity", rarity) != rarity:
             raise ValueError(f"Cần kiểm tra độ hiếm {vi}.")
-        catalog[key] = dict(name=vi, zh=raw.get(key, {}).get("name", ""), en=match.get("name", {}).get("en", vi),
+        ability = bool(definitions[key].get('IsAbilityAugment'))
+        catalog[key] = dict(ability=ability, slot=fixed.get(info["augmentNameId"], "") if ability else "",
+                            name=vi, zh=raw.get(key, {}).get("name", ""), en=match.get("name", {}).get("en", vi),
                             rarity=rarity, tags=[TAGS[t] for t in info["augmentDisplayTags"]],
                             pick=match.get("pickRate"), change=match.get("pickRateChange"),
                             description=describe(definitions[key], mode, strings))
@@ -96,7 +100,7 @@ def band_shrink(overall, band):
 
 
 def fingerprint(meta, index, version):
-    return dict(schema=3, release=index["releaseId"], sequence=meta["seq"], version=version,
+    return dict(schema=4, release=index["releaseId"], sequence=meta["seq"], version=version,
                 stats=hashlib.sha256(json.dumps(meta, sort_keys=True).encode()).hexdigest(),
                 recommends=hashlib.sha256((CACHE / "hero_bundled.json").read_bytes()).hexdigest())
 

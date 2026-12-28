@@ -45,12 +45,13 @@ globalThis.MayhemScanner = (() => {
     }
     return normalize(Float32Array.from(out));
   }
-  async function makeBank(group){
+  async function makeBank(group,files){
     const color=group==='portraits';
-    const ids=Object.keys(color?ARAM.champions:ARAM.augments);
+    const ids=files?files.map(row=>row[0]):Object.keys(color?ARAM.champions:ARAM.augments);
+    const urls=files&&Object.fromEntries(files);
     const ctx=canvas(color?13:20,color?13:20), result=[];
     for(let i=0;i<ids.length;i+=18) {
-      const batch=await Promise.all(ids.slice(i,i+18).map(async id=>[id,await loadImage(`art/${ARAM.version}/${group}/${id}.png`)]));
+      const batch=await Promise.all(ids.slice(i,i+18).map(async id=>[id,await loadImage(urls?.[id]||`art/${ARAM.version}/${group}/${id}.png`)]));
       for(const [id,pic] of batch){
         const v=vector(ctx,pic,0,0,pic.width,pic.height,color);
         if(v)result.push({id,v});
@@ -59,13 +60,16 @@ globalThis.MayhemScanner = (() => {
     return result;
   }
   async function bank(group){
-    if(window.referenceData?.version===ARAM.version) {
-      return references[group]??=window.referenceData[group].map(([id,s])=>{
+    const indexed=group==='excluded'?window.statIcons?.excluded:
+      window.referenceData?.version===ARAM.version?window.referenceData[group]:null;
+    if(indexed) {
+      return references[group]??=indexed.map(([id,s])=>{
         const binary=atob(s),v=new Float32Array(binary.length);
         for(let i=0;i<v.length;i++)v[i]=binary.charCodeAt(i)-128;
         return {id,v:normalize(v)};
       });
     }
+    if(group==='excluded')return [];
     return references[group]??=makeBank(group);
   }
   function scored(templates,vec,best) {
@@ -197,78 +201,176 @@ globalThis.MayhemScanner = (() => {
     return prev[b.length];
   }
   function titleChoice(ties,readings) {
-    const words=readings.map(foldName).filter(x=>x.length>=2&&x.length<70);
+    const trim=text=>foldName(text).replace(/^banhmi/,'banhmy').replace(/^banhmy[8s]/,'banhmy');
+    const words=readings.map(trim).filter(x=>x.length>=2&&x.length<85);
     const scores=ties.map(id=>{
       const a=ARAM.augments[id];
       let best=0;
-      for(const alias of [a.name,a.en,a.zh].map(foldName).filter(Boolean))for(const word of words){
-        const n=Math.max(alias.length,word.length);
-        if(alias===word)best=1;
-        else if(n>=6)best=Math.max(best,1-distance(alias,word)/n);
+      for(const alias of [a.name,a.en,a.zh].map(trim).filter(Boolean))for(const original of words){
+        const wordsToTry=[original];
+        if(a.ability){
+          const keys=a.slot?a.slot.toLowerCase():'qwer';
+          if(keys.includes(original[0]))wordsToTry.push(original.slice(1));
+          if(keys.includes(original.at(-1)))wordsToTry.push(original.slice(0,-1));
+        }
+        for(const word of wordsToTry){
+          const n=Math.max(alias.length,word.length);
+          if(alias===word)best=1;
+          else if(n>=5&&Math.abs(word.length-alias.length)<=n*.23)best=Math.max(best,1-distance(alias,word)/n);
+        }
       }
       return {id,best};
     }).sort((a,b)=>b.best-a.best);
     return scores.length&&scores[0].best>=.78&&scores[0].best-(scores[1]?.best||0)>=.12?scores[0].id:null;
   }
+  const isShardTitle=text=>/^(?:2?manh(?:sucmanh|giap|mau|tocdo|khang|hutmau|diemhoi|sat|chi|xuyen|bat|tai|nhanh|ngau|tang)|chisogoitrangbi)|(?:shard|碎片)$/.test(foldName(text));
+  const excluded=()=>Object.assign([],{nonAugment:true});
+  const abilityIds=Object.keys(ARAM.augments).filter(id=>ARAM.augments[id].ability);
+  const allIds=Object.keys(ARAM.augments);
+  // Offline fallback for fixed-slot powers on PCs without language packs.
+  // Compare the glyphs in the title line, never the shared Pentakill icon alone.
+  function titleShape(gray,w,h){
+    let left=w,top=h,right=0,bottom=0,count=0;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      if(gray[y*w+x]>144)continue;
+      left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y);count++;
+    }
+    const width=right-left+1,height=bottom-top+1;
+    if(height<10||width<27||count<width*height*.12||count>width*height*.75)return null;
+    const bins=new Float32Array(64*14);
+    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+      const k=Math.floor((y-top)*14/height)*64+Math.floor((x-left)*64/width);
+      bins[k]+=255-gray[y*w+x];
+    }
+    return {v:normalize(bins),ratio:width/height};
+  }
+  const textTemplates=new Map();
+  function glyphChoice(crop,choices){
+    const binary=atob(crop),pixels=Uint8Array.from(binary,c=>c.charCodeAt(0));
+    const printed=titleShape(pixels,512,64);
+    if(!printed?.v)return null;
+    const ctx=canvas(720,68),results=[];
+    for(const id of choices){
+      const a=ARAM.augments[id];
+      if(!a?.slot)continue;
+      if(!textTemplates.has(id)){
+        const variants=[];
+        for(const font of ['bold 39px Georgia','bold 39px "Times New Roman"','bold 38px Arial','600 37px "Be Vietnam Pro"']){
+          ctx.fillStyle='#fff';ctx.fillRect(0,0,720,68);
+          ctx.font=font;ctx.fillStyle='#000';ctx.fillText(a.name,10,46);
+          const raw=ctx.getImageData(0,0,720,68).data;
+          const gray=new Uint8Array(720*68);
+          for(let j=0;j<gray.length;j++)gray[j]=raw[j*4];
+          const shape=titleShape(gray,720,68);
+          if(shape?.v)variants.push(shape);
+        }
+        textTemplates.set(id,variants);
+      }
+      let best=0;
+      for(const shape of textTemplates.get(id)){
+        if(Math.abs(shape.ratio/printed.ratio-1)>.23)continue;
+        let score=0;
+        for(let k=0;k<printed.v.length;k++)score+=printed.v[k]*shape.v[k];
+        best=Math.max(best,score);
+      }
+      results.push({id,best});
+    }
+    results.sort((a,b)=>b.best-a.best);
+    return results[0]?.best>=.66&&results[0].best-(results[1]?.best||0)>.12?results[0].id:null;
+  }
   const layouts=new Map();
+  let offerBank;
+  async function offerTemplates(){
+    return offerBank??=Promise.all([bank('augments'),bank('excluded')]).then(([valid,shards])=>[...valid,...shards]);
+  }
+  function nameForSlot(card,words,hero){
+    const ability=card.ties.some(id=>ARAM.augments[id]?.ability);
+    // A champion spell can replace the common ability symbol in the card.
+    const pool=card.weak||card.score<.87?allIds:ability?[...new Set([...card.ties,...abilityIds])]:card.ties;
+    const readings=[...words];
+    if(hero?.skills&&(ability||card.weak)){
+      for(const word of words){
+        const text=foldName(word);
+        for(const spell of Object.values(hero.skills)){
+          const name=foldName(spell.name);
+          if(!name||name.length<3)continue;
+          if(text.startsWith(name))readings.push(text.slice(name.length));
+          if(text.endsWith(name))readings.push(text.slice(0,-name.length));
+        }
+      }
+    }
+    return titleChoice(pool,readings);
+  }
   async function recognize(source,hero=null,auto=false,readTitles=null,preview=null){
     const pic=await image(source);
     try {
-      const guesses=locate(pic,!auto), key=pic.width+'x'+pic.height;
-      // A cached origin only speeds up matching when the bright borders are still present.
+      const guesses=locate(pic,!auto),key=pic.width+'x'+pic.height;
       const prev=layouts.get(key);
       if(auto&&prev)guesses.sort((a,b)=>b.n-a.n||
         Math.hypot(a.x-prev.x,a.y-prev.y)-Math.hypot(b.x-prev.x,b.y-prev.y));
       if(!guesses.length)return [];
-      const templates=await bank('augments');
-      let best=[],quality=0,layout;
+      const templates=await offerTemplates();
+      let best=[],quality=-1,layout;
       for(const {x,y,step,n=3} of guesses){
-        const slots=n===4?[-1.5,-.5,.5,1.5]:[0,-1,1];
+        // A four-card row also contains two three-card subsequences.
+        if(n===3&&guesses.some(g=>g.n===4&&Math.abs(g.y-y)<step*.15&&Math.abs(g.step-step)<step*.09))continue;
         const list=[];
-        for(const k of slots){
-          const matches=match(templates,pic,x+step*k,y,step*.437);
-          if(!matches.length||matches[0][1]<.66){if(n===3&&k===0)break;continue;}
-          const score=matches[0][1];
-          const ties=matches.filter(m=>m[1]>=score-.006).map(m=>m[0]);
+        for(let i=0;i<n;i++){
+          const cx=x+step*(i-(n-1)/2);
+          const matches=match(templates,pic,cx,y,step*.437);
+          const [id,score]=matches[0]||['',0];
+          const negative=id.endsWith('.png')&&score>=.69;
+          const weak=!ARAM.augments[id]||score<.71;
+          const ties=weak?[]:matches.filter(([a,s])=>ARAM.augments[a]&&s>=score-.009).map(m=>m[0]);
           ties.sort((a,b)=>(hero?.augStats[b]?.games||0)-(hero?.augStats[a]?.games||0));
-          list.push({k,id:ties[0],score,ties,cx:x+step*k,cy:y,step});
+          list.push({index:i,id:ties[0],score,ties,cx,cy:y,step,weak,negative});
         }
-        const q=list.reduce((t,a)=>t+a.score,0);
+        const q=list.reduce((t,a)=>t+(a.weak&&!a.negative?0:a.score),0);
         if(q>quality){best=list;quality=q;layout={x,y,step,n};}
-        if(list.length===n&&q>n*.88)break;
+        if(q>n*.88)break;
       }
-      if(best.length<2||quality/best.length<.72)return [];
-      const cards=best.sort((a,b)=>a.k-b.k);
-      if(auto&&cards.length===layout.n){
+      if(!layout)return [];
+      const negatives=best.filter(r=>r.negative).length;
+      if(negatives>=2||negatives&&best.filter(r=>!r.weak&&r.score>.85).length<2)return excluded();
+      const ambiguous=best.filter(r=>r.weak||r.ties.length>1||r.score<.87);
+      const resultForCards=()=>{
+        const slots=[],alternatives={},used=new Set();
+        for(const r of best){
+          if(!r.id||used.has(r.id))continue;
+          if(auto&&!r.confirmed&&r.score<.76)continue;
+          used.add(r.id);
+          slots.push({index:r.index,id:r.id,x:r.cx/pic.width,y:r.cy/pic.height,step:r.step/pic.width,
+            uncertain:r.ties.length>1&&!r.confirmed,ocr:!!r.confirmed,score:r.score,choices:r.ties});
+          if(r.ties.length>1)alternatives[r.id]=r.ties;
+        }
+        const result=slots.map(r=>r.id);
+        return Object.assign(result,{total:layout.n,slots,alternatives});
+      };
+      if(ambiguous.length){
+        const quick=resultForCards();
+        if(preview&&quick.slots.filter(s=>!s.uncertain&&s.score>=.79).length>=2)preview(quick);
+        const crops=ambiguous.map(r=>titleCrop(pic,r.cx,r.cy,r.step));
+        const titles=readTitles?await readTitles(crops):[];
+        if(titles.some(words=>words.some(isShardTitle)))return excluded();
+        ambiguous.forEach((r,i)=>{
+          const words=titles[i]||[];
+          const chosen=nameForSlot(r,words,hero)||glyphChoice(crops[i],r.weak||r.score<.87?abilityIds:r.ties);
+          if(chosen){
+            r.id=chosen;r.confirmed=true;
+            if(!r.ties.includes(chosen))r.ties=[chosen,...r.ties];
+          }
+        });
+      }
+      const result=resultForCards();
+      const confirmed=result.slots.filter(s=>!s.uncertain&&(s.ocr||s.score>=.79));
+      if(auto&&(confirmed.length<2||result.length<layout.n-1))return [];
+      if(!auto&&result.length<2)return [];
+      if(auto&&result.length===layout.n){
         layouts.delete(key);layouts.set(key,layout);
         if(layouts.size>2)layouts.delete(layouts.keys().next().value);
       }
-      const ambiguous=cards.filter(r=>r.ties.length>1);
-      const resultForCards=()=>{
-        const used=new Set();
-        const slots=cards.map(r=>{
-          const id=used.has(r.id)&&!r.confirmed?(r.ties.find(id=>!used.has(id))??r.id):r.id;
-          used.add(id);
-          return {id,x:r.cx/pic.width,y:r.cy/pic.height,step:r.step/pic.width,
-            uncertain:r.ties.length>1&&!r.confirmed,ocr:!!r.confirmed};
-        });
-        const result=[...used];
-        result.total=layout.n;result.slots=slots;
-        result.alternatives=Object.fromEntries(cards.flatMap((r,i)=>r.ties.length>1?[[slots[i].id,r.ties]]:[]));
-        return result;
-      };
-      if(readTitles&&ambiguous.length){
-        if(preview&&cards.some(c=>c.ties.length===1))preview(resultForCards());
-        const titles=await readTitles(ambiguous.map(r=>titleCrop(pic,r.cx,r.cy,r.step)));
-        ambiguous.forEach((r,i)=>{
-          const chosen=titleChoice(r.ties,titles[i]||[]);
-          if(chosen){r.id=chosen;r.confirmed=true;}
-        });
-      }
-      // Repeated identical unconfirmed icons can belong to a stat-shard screen.
-      if(auto&&cards.every(r=>!r.confirmed&&r.id===cards[0].id))return [];
-      return resultForCards();
-    } finally {pic.close?.();}
+      return result;
+    }finally{pic.close?.();}
   }
   async function champions(source) {
     const pic=await image(source),templates=await bank('portraits');
@@ -301,6 +403,6 @@ globalThis.MayhemScanner = (() => {
       return best;
     }finally{pic.close?.();}
   }
-  const warmup=()=>Promise.all([bank('augments'),bank('portraits')]);
-  return {recognize,champions,makeBank,locate,titleChoice,warmup};
+  const warmup=()=>Promise.all([offerTemplates(),bank('portraits')]);
+  return {recognize,champions,makeBank,locate,titleChoice,isShardTitle,warmup};
 })();

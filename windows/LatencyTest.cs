@@ -50,6 +50,17 @@ namespace AramVn {
         using(var g=Graphics.FromImage(bmp))g.Clear(Color.WhiteSmoke);
         if(grabber.Encode(bmp,capturedArea,true)!=null)throw new Exception("Bright map mistaken for cards");
         for(int count=3;count<=4;count++){
+          foreach(float scale in new[]{.70f,.80f,.95f,1f,1.10f,1.20f,1.26f}){
+            using(var g=Graphics.FromImage(bmp)){
+              g.Clear(Color.FromArgb(5,15,22));
+              float gap=277*scale;
+              for(int i=0;i<count;i++)
+                g.FillRectangle(Brushes.White,720+(i-(count-1)*.5f)*gap-.4f*gap,145,.8f*gap,gap*.04f);
+            }
+            int seen,y;
+            if(!FrameGrabber.FindTop(bmp,810,out seen,out y)||seen!=count)
+              throw new Exception("Wrong hand geometry at "+scale+" / "+count);
+          }
           samples.Clear();
           for(int j=0;j<8;j++){
             using(var g=Graphics.FromImage(bmp))

@@ -150,7 +150,8 @@ namespace AramVn {
     LeagueEvents events;
     int liveRevision,awaitingFrame;
     object latestLive;
-    bool hasRoster;
+    bool hasRoster,inGameView;
+    DateTime lastGoodLobby=DateTime.MinValue;
     Stopwatch captureClock=new Stopwatch();
     volatile bool closing;
     bool eventFeed,manualPending;
@@ -169,7 +170,7 @@ namespace AramVn {
     bool releaseFailed,lcuConnected,liveConnected,liveBusy,autoHidden,exiting,pendingUpdateReload;
     bool locked, checking, working, keys, autoPopup, suppressed;
     int noCards, offFocusTicks, liveTicks;
-    DateTime lastCapture=DateTime.MinValue, lastLivePoll=DateTime.MinValue;
+    DateTime lastLivePoll=DateTime.MinValue;
     public Main():base(false){
       if(!Program.Test&&File.Exists(config)){
         try{options=Program.Json.Deserialize<Options>(File.ReadAllText(config))??new Options();}
@@ -399,6 +400,15 @@ namespace AramVn {
         if(autoPopup){HideFloat(false);autoHidden=false;}
       }
       if(msg=="miss")Miss();
+      if(from==overlay&&msg=="manualResult"&&!suppressed&&currentScene=="game")ShowFloat();
+      if(from==overlay&&msg=="notCards"){
+        ClearBadges();noCards=0;
+        if(autoPopup&&currentScene=="game"){HideFloat(false);overlay.Send(new{type="reset"});}
+        return;
+      }
+      if(from==overlay&&msg.StartsWith("retry:")&&int.TryParse(msg.Substring(6),out n)&&n==captureFrame){
+        grabber.RequestNext();return;
+      }
       if(msg=="cycleOpacity"){
         int nextOp=options.opacity>=92?84:(options.opacity>=78?70:98);
         options.opacity=nextOp;overlay.Opacity=nextOp*.01;overlay.ClickThrough(locked);SaveOptions();State();
@@ -505,10 +515,11 @@ namespace AramVn {
       ClearBadges();overlay.Send(new{type="cancelCapture"});
     }
     void Miss(){
-      if(ShowingBadges&&noCards>=1)ClearBadges();
-      if(++noCards==3){
-        suppressed=false;
+      if(noCards<5)noCards++;
+      if(noCards==4){
+        suppressed=false;ClearBadges();
         if(autoPopup){HideFloat(false);overlay.Send(new{type="reset"});}
+        else overlay.Send(new{type="endHand"});
       }
     }
     void Tick(){
@@ -551,8 +562,12 @@ namespace AramVn {
         if(options.overlayCorner!="free")ApplyOverlayLayout(false);
       }
       if(scene!=currentScene){
-        currentScene=scene;lastCapture=DateTime.MinValue;
-        CancelCapture();
+        currentScene=scene;
+        CancelCapture();grabber.RequestNext();
+        if(scene=="lobby")inGameView=false;
+        if(scene=="game"&&!inGameView&&overlay.Ready){
+          inGameView=true;overlay.Send(new{type="gameView"});
+        }
         if(scene!="")lastLivePoll=DateTime.MinValue;
       }
       int period=scene=="game"&&options.detect?60:scene=="lobby"||phase=="ChampSelect"?60:225;
@@ -571,10 +586,11 @@ namespace AramVn {
       }
       if(scene=="lobby"&&lcuConnected&&phase=="ChampSelect"){
         lastScene=scene;noCards=0;
-        if(options.autoLobby)ShowFloat(true);
+        if(options.autoLobby&&hasRoster)ShowFloat(true);
         return;
       }
-      if(options.detect&&!working&&scene!=""&&(scene!="lobby"||options.autoLobby))Scan(true);
+      // Never scan lobby pixels in a loop. Only Alt+F9 requests an image fallback.
+      if(options.detect&&!working&&scene=="game")Scan(true);
     }
     async void PollLive(){
       liveBusy=true;lastLivePoll=DateTime.UtcNow;
@@ -583,6 +599,8 @@ namespace AramVn {
       try{
         var snap=await Task.Run(()=>LiveClient.Poll(true,select,tryLive));
         if(closing||IsDisposed||revision!=liveRevision||!options.lcu)return;
+        if(phase=="ChampSelect"&&hasRoster&&!snap.LcuConnected&&!snap.LiveConnected&&
+           (DateTime.UtcNow-lastGoodLobby).TotalSeconds<2)return;
         if(!snap.LcuConnected&&eventFeed){eventFeed=false;State();}
         PublishLive(snap,false);
       }catch(Exception ex){
@@ -592,6 +610,10 @@ namespace AramVn {
     void PublishLive(LiveSnapshot snap,bool forceState){
       bool selecting=snap.Phase=="ChampSelect"&&snap.LcuConnected;
       if(selecting&&phase!="ChampSelect")suppressed=false;
+      if(selecting){
+        if(snap.Team.Count==0&&snap.Bench.Count==0)return;
+        lastGoodLobby=DateTime.UtcNow;
+      }
       if(phase=="ChampSelect"&&!selecting){
         lastPush=DateTime.MinValue;
         if(autoPopup)HideFloat(false);
@@ -605,7 +627,7 @@ namespace AramVn {
       }
       var payload=new{type="live",measure=Program.Test,source=snap.Source,phase=snap.Phase,gameMode=snap.GameMode,gameTime=snap.GameTime,
         mine=snap.Mine,team=snap.Team,bench=snap.Bench,enemies=snap.Enemies,allies=snap.Allies,inhibitors=snap.Inhibitors};
-      latestLive=payload;hasRoster=selecting&&!string.IsNullOrEmpty(snap.Mine);
+      latestLive=payload;hasRoster=selecting&&snap.Team.Count>0;
       string digest=Program.Json.Serialize(new{snap.Source,snap.Phase,snap.Mine,snap.Team,snap.Bench,snap.Enemies,snap.Inhibitors});
       if(digest!=lastLiveDigest||(snap.LiveConnected&&++liveTicks%6==0)){
         lastLiveDigest=digest;
@@ -646,12 +668,11 @@ namespace AramVn {
         lastLivePoll=DateTime.MinValue;if(!liveBusy)PollLive();
         return;
       }
-      if(auto&&scene=="lobby"&&(options.lcu&&lcuConnected||!options.autoLobby))return;
-      if(auto&&scene=="lobby"&&(now-lastCapture).TotalMilliseconds<275)return;
+      if(auto&&scene!="game")return;
       if(scene!=lastScene){lastScene=scene;noCards=0;ClearBadges();}
       if(!auto)suppressed=false;
       if(scene=="lobby")ClearBadges();
-      working=true;lastCapture=now;
+      working=true;
       int revision=captureFrame;
       var clock=Stopwatch.StartNew();
       bool wasVisible=overlay.Visible;
@@ -661,8 +682,7 @@ namespace AramVn {
         if(Win.Scene(out current)!=scene||current!=r)return;
         var image=await Task.Run(()=>grabber.Capture(r,scene,auto));
         if(closing||IsDisposed||revision!=captureFrame||Win.Scene(out current)!=scene||current!=r)return;
-        if(auto&&scene=="lobby"&&options.lcu&&lcuConnected)return;
-        if(!auto)ShowFloat();
+        if(!auto&&scene=="lobby")ShowFloat();
         if(image==null){Miss();return;}
         if(image.Same)return;
         captureClock=clock;

@@ -12,7 +12,7 @@ using System.Windows.Forms;
 namespace AramVn {
   public class CardInfo {
     public double x,y,step;
-    public string verdict,label,summary,stats,name;
+    public string verdict,label,summary,stats,name,grade,slot;
     public string[] items;
     public Rectangle Position(Rectangle game){
       if(!(x>.01&&x<.99&&y>.04&&y<.8&&step>.06&&step<.52))return Rectangle.Empty;
@@ -42,6 +42,7 @@ namespace AramVn {
     CardInfo data;
     readonly List<Bitmap> items=new List<Bitmap>();
     string itemKey="";
+    int renderedOpacity=-1;
     protected override bool ShowWithoutActivation {get{return true;}}
     protected override CreateParams CreateParams {
       get {
@@ -58,8 +59,10 @@ namespace AramVn {
     void ClearItems(){foreach(var item in items)item.Dispose();items.Clear();}
     protected override void Dispose(bool disposing){if(disposing)ClearItems();base.Dispose(disposing);}
     public void Present(CardInfo info,string version,Rectangle pos,int opacity){
-      data=info;
       string key=version+":"+string.Join(",",info.items??new string[0]);
+      if(Visible&&data!=null&&Bounds==pos&&key==itemKey&&renderedOpacity==opacity&&
+        data.name==info.name&&data.grade==info.grade&&data.slot==info.slot&&data.verdict==info.verdict&&data.label==info.label&&data.summary==info.summary&&data.stats==info.stats)return;
+      data=info;renderedOpacity=opacity;
       if(key!=itemKey){
         itemKey=key;ClearItems();
         if(Regex.IsMatch(version??"",@"^\d+\.\d+\.\d+$")){
@@ -102,8 +105,21 @@ namespace AramVn {
         int unit=Math.Min(h/items.Count-1,h/2);
         g.DrawImage(items[i],w-reserve+(reserve-unit)/2,(h-(unit+1)*items.Count)/2+i*(unit+1),unit,unit);
       }
-      var rect=new RectangleF(4,0,w-8-reserve,h*.34f);
-      Line(g,data.label,rect,h*.255f,color,true);
+      int left=4;
+      string caption=data.label??"";
+      if(!string.IsNullOrEmpty(data.grade)){
+        left=(int)(h*.74f);
+        var tint=data.grade=="S"?Color.FromArgb(255,209,105):data.grade=="A"?Color.FromArgb(102,235,193):
+          data.grade=="B"?Color.FromArgb(174,186,255):data.grade=="D"?Color.FromArgb(255,157,162):Color.FromArgb(213,216,228);
+        Line(g,data.grade,new RectangleF(4,0,left-4,h),h*.5f,tint,true);
+        if(caption.StartsWith(data.grade+" · "))caption=caption.Substring(4);
+        if(!string.IsNullOrEmpty(data.name)){
+          if(!string.IsNullOrEmpty(data.slot)&&caption.StartsWith(data.slot+" · "))caption=caption.Substring(4);
+          caption=(string.IsNullOrEmpty(data.slot)?"":data.slot+" · ")+data.name+" · "+caption;
+        }
+      }
+      var rect=new RectangleF(left,0,w-left-4-reserve,h*.34f);
+      Line(g,caption,rect,Math.Min(h*.248f,w*.052f),color,true);
       rect.Y=h*.32f;rect.Height=h*.36f;
       Line(g,data.summary,rect,h*.258f,Color.White,true);
       rect.Y=h*.65f;rect.Height=h*.325f;

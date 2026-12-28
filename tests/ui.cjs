@@ -139,6 +139,11 @@ const address=pathToFileURL(path.resolve('app/index.html')).href;
       await p.waitForSelector('.picked');
       const ids=await p.locator('.remove').evaluateAll(nodes=>nodes.map(n=>n.dataset.id));
       assert.deepEqual(ids,['1034','1080','1333']);
+      // Browser-only mode has no Windows OCR. Never rank the guessed shared icon.
+      await count('.pending-title',1);
+      await count('.picked.best',0);
+      await p.selectOption('#alias-1034','1034');
+      await count('.pending-title',0);
       await count('.picked.best',1);
       if(snapshot){
         assert.equal(await p.locator('.picked.best .stat strong').innerText(),'61,8%');

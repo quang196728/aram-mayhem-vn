@@ -39,11 +39,21 @@ Trợ lý tiếng Việt cho chế độ ARAM Hỗn Loạn trong Liên Minh Huy�
 
 ### Đổi tướng ngay trên lớp phủ
 
-Khi LoL ở phía trước, ba nút phía trên ghế chờ hiển thị các tướng có thứ hạng cao nhất đang có, kèm bậc và tỉ lệ thắng. Bấm vào **Đổi** hoặc bất kỳ vị trí nào trên một trong ba nút để gửi yêu cầu đổi đúng tướng đó. Tướng có thể đã bị đồng đội lấy trước khi yêu cầu đến client. Nếu đang ở chế độ nhấp xuyên, nhấn **Alt + F10** trước khi thao tác.
+Ở sảnh, tab **Sảnh** hiển thị **Đội đã chọn** (viền vàng là bạn) và **Ghế chờ**. Viền xanh đánh dấu tối đa ba tướng có thứ hạng cao nhất đang chờ. Khi client đổi thứ tự gửi dữ liệu, mỗi tướng vẫn ở nguyên ô. Bấm tướng có chữ **Đổi** để gửi yêu cầu. Đồng đội có thể đã lấy tướng trước khi yêu cầu đến client. Nhấn **Alt + F10** nếu cần tắt chế độ nhấp xuyên.
 
-![Ba lựa chọn đổi tướng trên sảnh giả lập](docs/sanh-chon-tuong.png)
+![Đội đã chọn và ghế chờ trong sảnh giả lập](docs/sanh-chon-tuong.png)
 
-Ứng dụng nhận thay đổi tướng và ghế chờ qua WebSocket cục bộ. Khi không có sự kiện gần đây, ứng dụng kiểm tra lại sảnh khoảng 120 ms một lần trong giai đoạn chọn tướng. Khi đang nhận sự kiện, vẫn có lần kiểm tra dự phòng khoảng nửa giây một lần. Nếu không kết nối được LCU, có thể dùng ảnh chụp cửa sổ qua **Alt + F9** hoặc tự quét. Để tắt tự mở sảnh, vào **Cài đặt → Tự hiện bảng chọn tướng**.
+Ứng dụng nhận thay đổi tướng và ghế chờ qua WebSocket cục bộ. Khi không có sự kiện gần đây, ứng dụng kiểm tra lại sảnh khoảng 120 ms một lần trong giai đoạn chọn tướng. Khi đang nhận sự kiện, vẫn có lần kiểm tra dự phòng khoảng nửa giây một lần. Ứng dụng chỉ quét ảnh sảnh khi bạn bấm **Alt + F9** và thiếu dữ liệu LCU. Trong trường hợp này, nút **Xem** dùng để tra cứu. Để tắt tự mở sảnh, vào **Cài đặt → Tự hiện bảng chọn tướng**.
+
+### Xem trang bị và lõi cường hóa kỹ năng
+
+Trong trận, **Alt + F8** mở hoặc ẩn bảng. Tab **Lên đồ** có nút chuyển bộ trang bị, thứ tự mua, tỉ lệ thắng, giày, phép, nâng chiêu và đồ khắc chế. Chọn **Xuất bộ** để xuất đúng bộ đang xem. Nhấn vào từng món để đọc chi tiết.
+
+![Bộ trang bị trong trận giả lập](docs/len-do.png)
+
+Ở **Lõi → Q W E R**, các lõi có chiêu cố định nằm cạnh tên chiêu tương ứng. Ví dụ HEAVY cường hóa Q, POWER cường hóa W, THRASH cường hóa E, DOOM cường hóa R. Các lõi có thể cường hóa những chiêu khác nhau nằm ở phần bên dưới khi tướng có dữ liệu. Xếp bậc theo thứ hạng so với các lõi cùng độ hiếm trên chính tướng đó. Bậc S, A, B, C lần lượt đến các mốc 10%, 30%, 60%, 85% và phần còn lại là D. Nếu thiếu số liệu của cả tướng, bảng ghi **Thiếu mẫu**. Nhấn vào một dòng để xem các nhóm người chơi và số trận.
+
+![Các lõi kỹ năng của Yasuo](docs/loi-ky-nang.png)
 
 ### Xem số liệu trên thẻ lõi
 
@@ -51,7 +61,7 @@ Khi hiện 3 hoặc 4 lựa chọn, nếu chưa bật tự quét, bấm **Alt + 
 
 | Cài đặt → Số liệu trên thẻ | Cách hiển thị |
 | --- | --- |
-| Gọn trong trận | Khi tự quét và nhận đủ thẻ, chỉ hiện nhãn. Quét thủ công hoặc gặp tên chưa chắc chắn sẽ mở thêm bảng. |
+| Gọn trong trận | Khi tự quét chỉ hiện nhãn. Nếu cần xác nhận tên, dùng Alt + F9 để mở bảng so sánh. |
 | Nhãn và bảng | Hiện nhãn kèm bảng so sánh. Kéo bảng sang góc khác nếu che thẻ. |
 | Chỉ bảng | Xem thông tin trong cửa sổ nhỏ. |
 
@@ -59,7 +69,7 @@ Tự quét ảnh mặc định tắt. Bật từ thanh chính hoặc **Cài đ�
 
 ![Ví dụ so sánh bốn lựa chọn trong khung thử nghiệm](docs/so-sanh-4-loi.png)
 
-**Nhận diện tên** dùng Windows OCR trên máy khi nhiều lõi dùng chung biểu tượng. Chỉ vùng chữ trên các thẻ này được chuyển cho bộ nhận dạng. Kết quả được so với tên của các lõi có cùng biểu tượng. Nếu thiếu gói ngôn ngữ hoặc kết quả không rõ, hãy kiểm tra tên trong bảng. Các biểu tượng trùng nhau, hiệu ứng, tỉ lệ HUD và cửa sổ bị che có thể gây nhầm. Ảnh quét được xử lý tạm thời trong RAM. Ứng dụng không lưu hay gửi ảnh, không đọc bộ nhớ hoặc can thiệp tiến trình game.
+**Nhận diện tên** dùng Windows OCR trên máy khi biểu tượng dùng chung, bị che hoặc khó nhận diện. Với một số lõi có chiêu cố định còn có cách so khớp hình dạng chữ khi thiếu bộ OCR. Nếu tên chưa rõ, dùng **Alt + F9** để chọn lại tên. Công cụ đối chiếu biểu tượng riêng của mảnh chỉ số để loại gói chỉ số và kiểm tra lại khi một thẻ đổi. Ảnh quét được xử lý tạm thời trong RAM. Ứng dụng không lưu hay gửi ảnh, không đọc bộ nhớ hoặc can thiệp tiến trình game. Hiệu ứng, tỉ lệ HUD, chữ bị che và những thay đổi ở bản game mới vẫn có thể gây nhầm.
 
 **Phạm vi kiểm tra** gồm WebView2, sảnh và trận giả lập, ảnh mẫu ba thẻ, khung thử nghiệm ba và bốn thẻ ở nhiều độ phân giải. Chưa xác minh trong trận LoL trực tiếp. Bản Windows chưa ký số. Lớp phủ có thể bị ẩn ở chế độ toàn màn hình độc quyền.
 
@@ -73,7 +83,7 @@ Mặc định kiểm tra lúc mở và mỗi **3 giờ** khi ứng dụng đang 
 
 ## Dữ liệu
 
-Bản 2.2.0 đi kèm dữ liệu **26.24**, gồm 173 tướng, 239 lõi, 425 combo đã lọc và 64.451.257 trận trong mẫu TQ. Mã dữ liệu của client là 16.24.1. Số lượng có thể đổi theo đợt cập nhật.
+Bản 2.3.0 đi kèm dữ liệu **26.24**, gồm 173 tướng, 239 lõi, 425 combo đã lọc và 64.451.257 trận trong mẫu TQ. Mã dữ liệu của client là 16.24.1. Số lượng có thể đổi theo đợt cập nhật.
 
 - Dữ liệu từ [arammayhem.com](https://arammayhem.com/data/) theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Dùng tỉ lệ chọn chung của lõi và danh mục combo. Đã ghép tên tiếng Việt và lọc các combo thiếu lõi.
 - [czgreat/aramhex-data](https://github.com/czgreat/aramhex-data) theo [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Dùng cho mục đích **phi thương mại**. Tỉ lệ thắng, tỉ lệ chọn và xếp hạng tướng, số trận và số trận thắng của lõi, phép bổ trợ và trang bị lấy từ một mẫu máy chủ Trung Quốc. Kết quả có thể khác máy chủ Việt Nam. Nhóm người chơi do nguồn ước tính, không phải bậc xếp hạng Riot.
@@ -95,6 +105,8 @@ npm.cmd run test:ui
 npm.cmd run bench
 python tools/package_windows.py
 ```
+
+Để tạo lại mẫu loại trừ mảnh chỉ số từ [CommunityDragon](https://raw.communitydragon.org/latest/game/maps/modespecificdata/statanvils.bin.json), chạy `python tools/stat_icons.py` rồi `node tools/reference.cjs --anvils`. Tệp `app/stat-icons.js` đã chứa các mẫu rút gọn. Các ảnh gốc trong bộ nhớ đệm được dùng thêm trong `tests/field.cjs` khi có sẵn.
 
 Bộ kiểm tra giao diện có cả khung thẻ tổng hợp dùng biểu tượng hiện có. Lệnh `npm.cmd run bench` đo thời gian xử lý lần đầu, trung vị và phân vị 95 trong Chrome. Có thể truyền đường dẫn đến `bin/app` của bản cũ để so sánh. Bài thử ba thẻ và nhận diện sảnh qua ảnh dùng thêm các ảnh mẫu cục bộ `.cache/shot-yasuo.webp` và `.cache/shot-champ.webp` nếu có.
 

@@ -147,3 +147,23 @@ test('Phân tích đội hình, khắc chế địch, ghép combo đang cầm, �
   const posFiltered=m.searchAugments('','',h,'','win',{positiveOnly:true});
   assert(posFiltered.every(id=>m.stats(h,id).delta>0));
 });
+
+test('Xếp bậc các lõi kỹ năng riêng theo tướng và nhóm người chơi',()=>{
+  const fixed={'3170':'Q','3171':'W','3172':'E','3173':'R','1103':'Q','1150':'W','1151':'E'};
+  for(const [id,key] of Object.entries(fixed)){
+    if(!augments[id])continue;
+    assert(augments[id].ability);
+    assert.equal(augments[id].slot,key);
+  }
+  const upgrades=m.augIDs.filter(id=>augments[id].ability);
+  assert(upgrades.length>0);
+  for(const [heroId,base] of Object.entries(champions))for(const rows of Object.values(m.views)){
+    for(const id of upgrades){
+      const hero=rows[heroId],row=m.stats(hero,id),record=hero.augStats[id]||base.augStats[id];
+      if(!record){assert.equal(m.augGrade(row),'');continue;}
+      assert.equal(row.rate,record.win*100);
+      assert.equal(row.total,Object.keys(base.augStats).filter(k=>augments[k].rarity===augments[id].rarity).length);
+      assert.match(m.augGrade(row),/^[SABCD]$/);
+    }
+  }
+});

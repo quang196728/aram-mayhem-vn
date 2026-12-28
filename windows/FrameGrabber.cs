@@ -13,7 +13,8 @@ namespace AramVn {
     readonly byte[] signature=new byte[4*2*10*10];
     DateTime lastEncoded;
     Rectangle lastRegion;
-    int lastCount;
+    int lastCount,requestNext;
+    public void RequestNext(){System.Threading.Interlocked.Exchange(ref requestNext,1);}
     public sealed class Frame {
       public string Image;
       public bool Same;
@@ -36,10 +37,11 @@ namespace AramVn {
     internal Frame Encode(Bitmap b,Rectangle r,bool probe){
       int h=b.Height;
       if(probe){
-        int y,n;
-        if(!FindTop(b,r.Height,out n,out y)){lastCount=0;return null;}
+        int y,n,step;
+        if(!FindTop(b,r.Height,out n,out y,out step)){lastCount=0;return null;}
         // Re-check icons and title pixels on every pulse, including a single-card reroll.
-        if(SameCards(b,r,n,y))return new Frame{Same=true};
+        if(System.Threading.Interlocked.Exchange(ref requestNext,0)!=0)lastCount=0;
+        if(SameCards(b,r,n,y,step))return new Frame{Same=true};
       }else lastCount=0;
       int width=Math.Min(1440,r.Width);
       int height=(int)Math.Round((double)h*width/r.Width);
@@ -58,31 +60,44 @@ namespace AramVn {
       return n==4?Math.Min(gap,(int)(width*.241)):gap;
     }
     // Sample the aligned top bars directly on the unscaled pixels, without a JPEG round trip.
+    static readonly double[] Scales={1,.84,.70,1.15,1.27};
     internal static bool FindTop(Bitmap b,int height,out int count,out int top){
-      count=top=0;
+      int step;return FindTop(b,height,out count,out top,out step);
+    }
+    static bool FindTop(Bitmap b,int height,out int count,out int top,out int step){
+      count=top=step=0;
       var rect=new Rectangle(Point.Empty,b.Size);
       var data=b.LockBits(rect,ImageLockMode.ReadOnly,PixelFormat.Format24bppRgb);
       try{
         int width=b.Width;
-        for(int y=height/10;y<height*.37;y+=Math.Max(2,height/280)){
-          for(int n=3;n<=4;n++){
-            int d=Step(width,height,n),hits=0,edges=0;
-            int below=(int)(d*.09);
-            if(y+below>=b.Height)continue;
-            for(int i=1-n;i<n;i+=2){
-              int center=width/2+i*d/2;
-              for(int j=-1;j<=1;j++){
-                int x=center+j*d/6;
-                if(x<0||x>=width)continue;
-                int p=y*data.Stride+3*x;
-                int bright=Light(data.Scan0,p);
-                if(bright<=425)continue;
-                hits++;
-                // A bright stretch of the map alone should not trigger JPEG encoding.
-                if(bright-Light(data.Scan0,p+below*data.Stride)>60)edges++;
+        for(int y=height/12;y<height*.37;y+=Math.Max(2,height/300)){
+          // Three offers have a band at centre. Four have a narrow gap there.
+          bool centre=Light(data.Scan0,y*data.Stride+3*(width/2))>425;
+          for(int pass=0;pass<2;pass++){
+            int n=(centre==(pass==0))?3:4;
+            foreach(double scale in Scales){
+              int d=(int)Math.Round(Step(width,height,n)*scale),hits=0,edges=0;
+              if(d*(n-.18)>width)continue;
+              int below=(int)(d*.09);
+              if(y+below>=b.Height)continue;
+              int row=y*data.Stride;
+              // Reject empty rows before sampling every card at this size.
+              if(Light(data.Scan0,row+3*(width/2-d*(n-1)/2))<=425&&
+                 Light(data.Scan0,row+3*(width/2+d*(n-1)/2))<=425)continue;
+              for(int i=1-n;i<n;i+=2){
+                int center=width/2+i*d/2;
+                for(int j=-1;j<=1;j++){
+                  int x=center+j*d/6;
+                  if(x<0||x>=width)continue;
+                  int p=row+3*x;
+                  int bright=Light(data.Scan0,p);
+                  if(bright<=425)continue;
+                  hits++;
+                  if(bright-Light(data.Scan0,p+below*data.Stride)>60)edges++;
+                }
               }
+              if(hits>=(n==3?7:9)&&edges>=2*n-1){count=n;top=y;step=d;return true;}
             }
-            if(hits>=(n==3?7:9)&&edges>=2*n-1){count=n;top=y;return true;}
           }
         }
         return false;
@@ -91,23 +106,23 @@ namespace AramVn {
     static int Light(IntPtr data,int p){
       return Marshal.ReadByte(data,p)+2*Marshal.ReadByte(data,p+1)+Marshal.ReadByte(data,p+2);
     }
-    bool SameCards(Bitmap b,Rectangle r,int n,int y){
+    bool SameCards(Bitmap b,Rectangle r,int n,int y,int step){
       var now=DateTime.UtcNow;
-      int step=Step(b.Width,r.Height,n),k=0;
+      int k=0;
       for(int i=1-n;i<n;i+=2){
         int center=b.Width/2+i*step/2;
         if(center<step*.38||center>=b.Width-step*.38||y+step*.72>=b.Height){lastCount=0;return false;}
         for(int block=0;block<2;block++)for(int row=0;row<10;row++)for(int col=0;col<10;col++){
           int xx=center+(int)((col-4.5)*step*(block==0 ? .039 : .078));
-          int yy=y+(int)(step*(block==0 ? .138+row*.036 : .63+row*.009));
+          int yy=y+(int)(step*(block==0 ? .138+row*.031 : .63+row*.009));
           var pixel=b.GetPixel(xx,yy);
           signature[k++]=(byte)((pixel.R+pixel.G*2+pixel.B)/4);
         }
       }
       if(lastCount==n&&lastRegion==r&&(now-lastEncoded).TotalMilliseconds<420){
-        bool same=true;
-        for(int i=0;i<k&&same;i++)same=Math.Abs(signature[i]-prior[i])<22;
-        if(same)return true;
+        int changes=0;
+        for(int i=0;i<k&&changes<4;i++)if(Math.Abs(signature[i]-prior[i])>=22)changes++;
+        if(changes<4)return true;
       }
       Array.Copy(signature,prior,k);lastCount=n;lastEncoded=now;lastRegion=r;
       return false;

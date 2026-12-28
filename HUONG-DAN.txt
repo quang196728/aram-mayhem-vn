@@ -1,10 +1,10 @@
-ARAM MAYHEM VN 2.2.0  |  Trợ lý ARAM Hỗn Loạn
+ARAM MAYHEM VN 2.3.0  |  Trợ lý ARAM Hỗn Loạn
 
 Giải nén toàn bộ rồi mở ARAM-Mayhem-VN.exe ở thư mục ngoài cùng.
 Dùng Windows 10/11 x64, .NET Framework 4.8 và Microsoft Edge WebView2 Runtime.
 Trong Liên Minh, đặt chế độ hiển thị Không viền hoặc Cửa sổ.
 
-Khi League Client đang ở phía trước và đã kết nối LCU, bảng chọn tướng tự mở. Nhấn một trong ba nút Đổi ngay dưới tên tướng để gửi yêu cầu đổi sang tướng trên nút đó. Tắt tự mở sảnh trong Cài đặt → Tự hiện bảng chọn tướng.
+Khi League Client đang ở phía trước và đã kết nối LCU, bảng chọn tướng tự mở. Đội đã chọn ở trên, tướng của bạn có viền vàng. Bấm một ô Đổi trong Ghế chờ để đổi tướng. Viền xanh đánh dấu tối đa ba tướng có thứ hạng cao nhất. Khi thiếu dữ liệu sảnh, bấm Alt + F9 để quét ảnh một lần. Tắt tự mở sảnh trong Cài đặt → Tự hiện bảng chọn tướng.
 Nhấn Bật tự quét một lần trên thanh chính để tự hiện số liệu từng thẻ trong trận. Ứng dụng lưu lựa chọn này. Mặc định tự quét ảnh tắt.
 
 Alt + F8     Bật / ẩn lớp phủ
@@ -16,8 +16,9 @@ Ctrl + V     Dán ảnh chụp 3 hoặc 4 thẻ trong công cụ
 Esc          Đóng hộp thoại
 
 Các phím Alt có thể đổi trong Cài đặt → Phím tắt.
-Nếu muốn quét thủ công, khi thẻ xuất hiện hãy nhấn Alt + F9 để xem số liệu trên từng thẻ và mở bảng so sánh. Chế độ Gọn trong trận chỉ hiện nhãn khi nhận đủ thẻ. Có thể chọn Nhãn và bảng hoặc Chỉ bảng. Nhãn luôn cho phép nhấp xuyên.
-Windows OCR giúp phân biệt tên của các lõi trùng biểu tượng. Các lõi đã rõ có thể hiện số liệu trước khi đọc xong tên của những lõi còn lại. Nếu chưa rõ tên, chọn lại trong bảng. Với bốn lõi, có thể nhập thủ công bằng nút Thêm lõi thứ tư.
+Nếu muốn quét thủ công, khi thẻ xuất hiện hãy nhấn Alt + F9 để xem số liệu trên từng thẻ và mở bảng so sánh. Chế độ Gọn trong trận chỉ hiện nhãn. Dùng Alt + F9 để sửa tên khi cần. Có thể chọn Nhãn và bảng hoặc Chỉ bảng. Nhãn luôn cho phép nhấp xuyên.
+Trong trận, mở bảng bằng Alt + F8. Tab Lên đồ có thể chuyển bộ trang bị và xuất bộ đang xem. Tab Lõi → Q W E R hiển thị tên chiêu, bậc và tỉ lệ thắng theo tướng. Lõi chưa có dữ liệu riêng cho tướng ghi Thiếu mẫu.
+Ứng dụng đối chiếu biểu tượng mảnh chỉ số để loại gói chỉ số. Windows OCR giúp phân biệt tên của các lõi trùng biểu tượng. Các lõi đã rõ có thể hiện số liệu trước khi đọc xong tên của những lõi còn lại. Nếu chưa rõ tên, chọn lại trong bảng. Với bốn lõi, có thể nhập thủ công bằng nút Thêm lõi thứ tư.
 
 Ứng dụng tự kết nối LCU API (sảnh chọn tướng, ghế chờ, phép bổ trợ) và Live Client Data API (127.0.0.1:2999) để xem đội địch, đồ khắc chế và đếm ngược nhà lính. Không inject hay đọc bộ nhớ tiến trình game.
 Đóng cửa sổ chính có thể thu gọn xuống khay hệ thống nếu bật trong Cài đặt. Nhấn chuột phải vào biểu tượng khay để mở menu nhanh.
