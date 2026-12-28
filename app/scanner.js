@@ -60,29 +60,56 @@ globalThis.MayhemScanner = (() => {
   }
   async function bank(group){
     if(window.referenceData?.version===ARAM.version) {
-      return references[group]??=window.referenceData[group].map(([id,s])=>({id,v:normalize(Float32Array.from(atob(s),c=>c.charCodeAt(0)-128))}));
+      return references[group]??=window.referenceData[group].map(([id,s])=>{
+        const binary=atob(s),v=new Float32Array(binary.length);
+        for(let i=0;i<v.length;i++)v[i]=binary.charCodeAt(i)-128;
+        return {id,v:normalize(v)};
+      });
     }
     return references[group]??=makeBank(group);
   }
   function scored(templates,vec,best) {
-    if(!vec)return;
+    let peak=0;
+    if(!vec)return peak;
     for(const {id,v} of templates) {
       let score=0;
       for(let i=0;i<vec.length;i++)score+=vec[i]*v[i];
       if(score>(best[id]||0))best[id]=score;
+      if(score>peak)peak=score;
     }
+    return peak;
   }
   function match(templates,source,x,y,width,color=false){
     const n=color?13:20,ctx=canvas(n,n),best={};
     const offsets=color?[0,.026,-.026]:[0,-.025,.025,-.05,.05];
-    for(const factor of color?[1,1.08,1.16,.94]:[1,.95,1.05]){
+    const factors=color?[1,1.08,1.16,.94]:[1,.95,1.05];
+    const sample=(pool,factor,dx,dy)=>{
       const size=width*factor;
-      for(const dx of offsets)for(const dy of offsets){
-        const v=vector(ctx,source,x+dx*width-size/2,y+dy*width-size/2,size,size,color);
-        scored(templates,v,best);
-      }
+      return scored(pool,vector(ctx,source,x+dx*width-size/2,y+dy*width-size/2,size,size,color),best);
+    };
+    const ranked=()=>Object.entries(best).sort((a,b)=>b[1]-a[1]);
+    // A centered sample is usually enough. Score every ID here, including identical icons.
+    let peak=sample(templates,1,0,0);
+    const confident=color ? .94 : .925;
+    if(peak>=confident)return ranked();
+    // Probe different icon sizes first. Refine only close candidates on offset crops.
+    for(const factor of factors.slice(1)){
+      peak=Math.max(peak,sample(templates,factor,0,0));
+      if(peak>=confident)return ranked();
     }
-    return Object.entries(best).sort((a,b)=>b[1]-a[1]);
+    const candidates=new Set(ranked().slice(0,14).map(x=>x[0]));
+    const shortlist=templates.filter(t=>candidates.has(t.id));
+    const refine=pool=>{
+      for(const factor of factors)for(const dx of offsets)for(const dy of offsets){
+        if(!dx&&!dy)continue;
+        peak=Math.max(peak,sample(pool,factor,dx,dy));
+        if(peak>=confident)return;
+      }
+    };
+    refine(shortlist);
+    // Uncertain matches keep the original exhaustive fallback. Empty portraits are common.
+    if(peak<(color ? .78 : .76)&&(!color||peak>.43))refine(templates.filter(t=>!candidates.has(t.id)));
+    return ranked();
   }
   async function image(source) {
     if(source instanceof Blob) {
@@ -184,7 +211,7 @@ globalThis.MayhemScanner = (() => {
     return scores.length&&scores[0].best>=.78&&scores[0].best-(scores[1]?.best||0)>=.12?scores[0].id:null;
   }
   const layouts=new Map();
-  async function recognize(source,hero=null,auto=false,readTitles=null){
+  async function recognize(source,hero=null,auto=false,readTitles=null,preview=null){
     const pic=await image(source);
     try {
       const guesses=locate(pic,!auto), key=pic.width+'x'+pic.height;
@@ -217,7 +244,21 @@ globalThis.MayhemScanner = (() => {
         if(layouts.size>2)layouts.delete(layouts.keys().next().value);
       }
       const ambiguous=cards.filter(r=>r.ties.length>1);
+      const resultForCards=()=>{
+        const used=new Set();
+        const slots=cards.map(r=>{
+          const id=used.has(r.id)&&!r.confirmed?(r.ties.find(id=>!used.has(id))??r.id):r.id;
+          used.add(id);
+          return {id,x:r.cx/pic.width,y:r.cy/pic.height,step:r.step/pic.width,
+            uncertain:r.ties.length>1&&!r.confirmed,ocr:!!r.confirmed};
+        });
+        const result=[...used];
+        result.total=layout.n;result.slots=slots;
+        result.alternatives=Object.fromEntries(cards.flatMap((r,i)=>r.ties.length>1?[[slots[i].id,r.ties]]:[]));
+        return result;
+      };
       if(readTitles&&ambiguous.length){
+        if(preview&&cards.some(c=>c.ties.length===1))preview(resultForCards());
         const titles=await readTitles(ambiguous.map(r=>titleCrop(pic,r.cx,r.cy,r.step)));
         ambiguous.forEach((r,i)=>{
           const chosen=titleChoice(r.ties,titles[i]||[]);
@@ -226,17 +267,7 @@ globalThis.MayhemScanner = (() => {
       }
       // Repeated identical unconfirmed icons can belong to a stat-shard screen.
       if(auto&&cards.every(r=>!r.confirmed&&r.id===cards[0].id))return [];
-      const used=new Set();
-      for(const r of cards){
-        if(used.has(r.id)&&!r.confirmed)r.id=r.ties.find(id=>!used.has(id))??r.id;
-        used.add(r.id);
-      }
-      const result=[...used];
-      result.total=layout.n;
-      result.slots=cards.map(r=>({id:r.id,x:r.cx/pic.width,y:r.cy/pic.height,step:r.step/pic.width,
-        uncertain:r.ties.length>1&&!r.confirmed,ocr:!!r.confirmed}));
-      result.alternatives=Object.fromEntries(ambiguous.map(r=>[r.id,r.ties]));
-      return result;
+      return resultForCards();
     } finally {pic.close?.();}
   }
   async function champions(source) {
@@ -265,9 +296,11 @@ globalThis.MayhemScanner = (() => {
           result.score+=score;
         }
         if(result.score>best.score)best=result;
+        if(result.team.length===5&&result.mine)break;
       }
       return best;
     }finally{pic.close?.();}
   }
-  return {recognize,champions,makeBank,locate,titleChoice};
+  const warmup=()=>Promise.all([bank('augments'),bank('portraits')]);
+  return {recognize,champions,makeBank,locate,titleChoice,warmup};
 })();

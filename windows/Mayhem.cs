@@ -74,42 +74,6 @@ namespace AramVn {
       if(region.Width<640||region.Height<360||!SystemInformation.VirtualScreen.Contains(region))return "";
       return type;
     }
-    public static string Capture(Rectangle r,string scene,bool auto) {
-      int width=Math.Min(1440,r.Width),height=(int)Math.Round((double)r.Height*width/r.Width);
-      using(var src=new Bitmap(r.Width,r.Height,PixelFormat.Format24bppRgb))
-      using(var dst=new Bitmap(width,height,PixelFormat.Format24bppRgb)){
-        using(var g=Graphics.FromImage(src))g.CopyFromScreen(r.Location,Point.Empty,r.Size,CopyPixelOperation.SourceCopy);
-        using(var g=Graphics.FromImage(dst))g.DrawImage(src,0,0,width,height);
-        if(auto&&scene=="game"&&!HasCardTops(dst))return null;
-        using(var buffer=new MemoryStream()) {
-          dst.Save(buffer,ImageFormat.Jpeg);
-          return "data:image/jpeg;base64,"+Convert.ToBase64String(buffer.GetBuffer(),0,(int)buffer.Length);
-        }
-      }
-    }
-    static bool HasCardTops(Bitmap b) {
-      int step=(int)(b.Height*.342);
-      for(int y=b.Height/10;y<b.Height*.45;y+=3) {
-        int count=0;
-        for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++) {
-          int x=b.Width/2+step*i+j*step/6;
-          if(x<0||x>=b.Width)continue;
-          Color c=b.GetPixel(x,y);
-          if(c.R+c.G*2+c.B>425)count++;
-        }
-        if(count>=7)return true;
-        int quad=Math.Min(step,(int)(b.Width*.241));
-        count=0;
-        for(int i=-3;i<=3;i+=2)for(int j=-1;j<=1;j++) {
-          int x=b.Width/2+quad*i/2+j*quad/6;
-          if(x<0||x>=b.Width)continue;
-          Color c=b.GetPixel(x,y);
-          if(c.R+c.G*2+c.B>425)count++;
-        }
-        if(count>=9)return true;
-      }
-      return false;
-    }
   }
 
   class Surface:Form {
@@ -175,12 +139,25 @@ namespace AramVn {
     public int[] shortcuts={8,9,10};
     public string cards="smart";
     public bool ocr=true;
+    public bool autoLobby=true;
     public bool detect=false, lcu=true, autoHide=true, minimizeToTray=false, autoSpells=false;
     public string flashSlot="F", overlaySize="md", overlayCorner="tr";
   }
   partial class Main:Surface {
     readonly Surface overlay=new Surface(true);
     readonly Timer timer=new Timer{Interval=1000};
+    readonly Timer pulse=new Timer{Interval=60};
+    LeagueEvents events;
+    int liveRevision,awaitingFrame;
+    object latestLive;
+    bool hasRoster;
+    Stopwatch captureClock=new Stopwatch();
+    volatile bool closing;
+    bool eventFeed,manualPending;
+    DateTime lastPush=DateTime.MinValue,sentFrameAt=DateTime.MinValue;
+    string currentScene="";
+    Rectangle clientArea;
+    readonly FrameGrabber grabber=new FrameGrabber();
     readonly string config=Path.Combine(Program.Profile,"options.json");
     readonly List<string> badKeys=new List<string>();
     readonly bool debugMode=File.Exists(Path.Combine(Program.Root,"debug.txt"))||File.Exists(Path.Combine(Program.Profile,"debug.txt"));
@@ -223,7 +200,10 @@ namespace AramVn {
         }
       };
       FormClosed+=(s,e)=>{
-        timer.Stop();badgeTimer.Dispose();
+        closing=true;
+        if(events!=null)events.Dispose();
+        timer.Stop();pulse.Dispose();badgeTimer.Dispose();
+        if(!working)grabber.Dispose();
         foreach(var badge in badges)badge.Dispose();
         for(int i=8;i<=10;i++)Win.UnregisterHotKey(Handle,i);
         if(tray!=null){tray.Visible=false;tray.Dispose();tray=null;}
@@ -231,6 +211,7 @@ namespace AramVn {
       };
       if(!Program.Test)InitTray();
       timer.Tick+=(s,e)=>Tick();
+      pulse.Tick+=(s,e)=>Pulse();
       Shown+=async(s,e)=>{
         try{
           var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Program.Profile,Program.Test?"WebTest":"Web"));
@@ -243,6 +224,7 @@ namespace AramVn {
           RegisterShortcuts();
           if(options.hours>0)next=DateTime.UtcNow.AddSeconds(3);
           timer.Start();
+          ConnectEvents();pulse.Start();Pulse();
           State();
           if(badKeys.Count>0)Send(new{type="toast",text="Phím tắt bị trùng: "+string.Join(", ",badKeys.ToArray())});
         }catch(Exception ex){Program.Error(ex);Close();}
@@ -302,12 +284,12 @@ namespace AramVn {
       Activate();
     }
     void ApplyOverlayLayout(bool initial){
-      var area=Screen.PrimaryScreen.WorkingArea;
+      var area=clientArea.IsEmpty||options.overlayCorner=="free"?Screen.PrimaryScreen.WorkingArea:clientArea;
       double scale=DeviceDpi/96.0;
       int w=390,h=625;
       if(options.overlaySize=="sm"){w=340;h=500;}
       else if(options.overlaySize=="lg"){w=440;h=720;}
-      overlay.Size=new Size((int)(w*scale),Math.Min(area.Height,(int)(h*scale)));
+      overlay.Size=new Size(Math.Min(area.Width-30,(int)(w*scale)),Math.Min(area.Height-12,(int)(h*scale)));
       Point pos;
       if(options.overlayCorner=="tl")pos=new Point(area.Left+15,area.Top+Math.Min(90,(area.Height-overlay.Height)/2));
       else if(options.overlayCorner=="br")pos=new Point(area.Right-overlay.Width-15,area.Bottom-overlay.Height-15);
@@ -319,6 +301,9 @@ namespace AramVn {
         pos=overlay.Location;
       }else{
         pos=new Point(area.Right-overlay.Width-15,area.Y+Math.Min(90,(area.Height-overlay.Height)/2));
+      }
+      if(options.overlayCorner!="free"){
+        pos.Y=Math.Max(area.Top,Math.Min(pos.Y,area.Bottom-overlay.Height));
       }
       overlay.Location=pos;
     }
@@ -334,7 +319,7 @@ namespace AramVn {
       var state=new{type="state",version=typeof(Main).Assembly.GetName().Version.ToString(3),kind=kind,interval=options.hours,opacity=options.opacity,detect=options.detect,
         @checked=check,overlay=overlay.Visible,locked=locked,keys=keys,badKeys=badKeys.ToArray(),available=available,releaseFailed=releaseFailed,
         shortcuts=options.shortcuts,cards=options.cards,ocr=options.ocr,ocrLanguages=ocrLanguages,
-        lcuEnabled=options.lcu,autoHide=options.autoHide,minimizeToTray=options.minimizeToTray,autoSpells=options.autoSpells,
+        autoLobby=options.autoLobby,events=eventFeed,lcuEnabled=options.lcu,autoHide=options.autoHide,minimizeToTray=options.minimizeToTray,autoSpells=options.autoSpells,
         flashSlot=options.flashSlot,overlaySize=options.overlaySize,overlayCorner=options.overlayCorner,debug=debugMode,
         phase=phase,lcuConnected=lcuConnected,liveConnected=liveConnected,gameTime=gameTime,gameMode=gameMode};
       Send(state);overlay.Send(state);
@@ -351,8 +336,8 @@ namespace AramVn {
       }
     }
     void HideFloat(bool explicitHide=true){
-      if(explicitHide){autoHidden=false;suppressed=true;captureFrame++;ClearBadges();}
-      overlay.Hide();autoPopup=false;
+      if(explicitHide){autoHidden=false;suppressed=true;CancelCapture();}
+      autoHidden=false;overlay.Hide();autoPopup=false;
       if(explicitHide&&locked){locked=false;overlay.ClickThrough(false);}
       State();
     }
@@ -376,7 +361,22 @@ namespace AramVn {
     }
     void HandleMessage(string msg,Surface from){
       int n;
-      if(msg=="ready"){State();return;}
+      if(msg=="ready"){
+        State();
+        if(latestLive!=null)from.Send(latestLive);
+        return;
+      }
+      if(Program.Test&&from==overlay&&msg.StartsWith("measured:")&&probeDone!=null){
+        probeDone.TrySetResult(msg.Substring(9));return;
+      }
+      if((msg.StartsWith("done:")||msg.StartsWith("next:"))&&from==overlay){
+        if(int.TryParse(msg.Substring(5),out n)&&awaitingFrame==n){
+          awaitingFrame=0;
+          if(debugMode)Program.Log("WebView response "+(int)(DateTime.UtcNow-sentFrameAt).TotalMilliseconds+" ms");
+          if(manualPending){manualPending=false;Scan(false);}
+        }
+        return;
+      }
       if(msg.StartsWith("hotkey:")&&!Program.Test){ChangeShortcut(msg,from);return;}
       if(msg.StartsWith("titles:")){RecognizeTitles(msg.Substring(7),from);return;}
       if(msg.StartsWith("labels:")&&from==overlay){PresentCards(msg.Substring(7));return;}
@@ -393,7 +393,7 @@ namespace AramVn {
       if(msg=="update"&&!Program.Test)CheckUpdates();
       if(msg=="restart"&&!Program.Test){RestartApp();return;}
       if(msg=="quit"&&!Program.Test){exiting=true;Close();return;}
-      if(msg=="found"){noCards=0;autoHidden=false;ShowFloat(true);}
+      if(msg=="found"&&((!suppressed&&currentScene!="")||Program.Test)){noCards=0;autoHidden=false;ShowFloat(true);}
       if(msg=="cardsOnly"&&ShowingBadges){
         noCards=0;
         if(autoPopup){HideFloat(false);autoHidden=false;}
@@ -411,12 +411,30 @@ namespace AramVn {
       }
       if(msg=="auto:1"||msg=="auto:0"){
         options.detect=msg=="auto:1";
-        if(!options.detect){ClearBadges();if(autoPopup)HideFloat();}
+        if(!options.detect){
+          CancelCapture();
+          if(autoPopup&&phase!="ChampSelect")HideFloat();
+        }else suppressed=false;
         SaveOptions();State();
+      }
+      if(msg=="autoLobby:1"||msg=="autoLobby:0"){
+        options.autoLobby=msg=="autoLobby:1";
+        if(!options.autoLobby&&lastScene=="lobby"){
+          CancelCapture();
+          if(autoPopup)HideFloat(false);
+        }
+        if(options.autoLobby)suppressed=false;
+        SaveOptions();State();return;
       }
       if(msg=="lcu:1"||msg=="lcu:0"){
         options.lcu=msg=="lcu:1";
-        if(!options.lcu){lcuConnected=false;liveConnected=false;phase="";}
+        if(!options.lcu){
+          lcuConnected=false;liveConnected=false;phase="";lastLiveDigest="";
+          if(autoPopup)HideFloat(false);
+          var reset=new{type="live",phase="None",source="off"};
+          hasRoster=false;latestLive=reset;overlay.Send(reset);Send(reset);
+        }
+        ConnectEvents();
         SaveOptions();State();
       }
       if(msg=="autoHide:1"||msg=="autoHide:0"){options.autoHide=msg=="autoHide:1";SaveOptions();State();}
@@ -451,6 +469,7 @@ namespace AramVn {
             string res;
             bool ok=LiveClient.SwapBench(cid,out res);
             if(!IsDisposed)BeginInvoke(new Action(delegate{
+              if(ok&&options.lcu){lastLivePoll=DateTime.MinValue;if(!liveBusy)PollLive();}
               from.Send(new{type="actionResult",ok=ok,text=res});
             }));
           });
@@ -481,8 +500,12 @@ namespace AramVn {
         Send(new{type="toast",text="Không khởi động lại được. Hãy đóng và mở lại ứng dụng."});
       }
     }
+    void CancelCapture(){
+      captureFrame++;awaitingFrame=0;manualPending=false;
+      ClearBadges();overlay.Send(new{type="cancelCapture"});
+    }
     void Miss(){
-      if(ShowingBadges)ClearBadges();
+      if(ShowingBadges&&noCards>=1)ClearBadges();
       if(++noCards==3){
         suppressed=false;
         if(autoPopup){HideFloat(false);overlay.Send(new{type="reset"});}
@@ -494,80 +517,168 @@ namespace AramVn {
         pendingUpdateReload=false;
         Send(new{type="updated"});overlay.Send(new{type="updated"});
       }
-      if(options.lcu&&!liveBusy&&(DateTime.UtcNow-lastLivePoll).TotalMilliseconds>=1600)PollLive();
+    }
+    void ConnectEvents(){
+      liveRevision++;eventFeed=false;lastPush=DateTime.MinValue;lastLivePoll=DateTime.MinValue;
+      if(events!=null){events.Dispose();events=null;}
+      if(Program.Test||!options.lcu)return;
+      LeagueEvents stream=null;
+      stream=new LeagueEvents(snap=>{
+        if(closing)return;
+        try{BeginInvoke(new Action(()=>{
+          if(closing||events!=stream||!options.lcu)return;
+          liveRevision++;
+          bool newFeed=!eventFeed;eventFeed=true;
+          // A phase event contains no roster. Request it now without clearing a newer one.
+          if(snap.Phase=="ChampSelect"&&snap.Team.Count==0&&snap.Bench.Count==0){
+            if(phase!="ChampSelect"){suppressed=false;phase=snap.Phase;lcuConnected=true;State();}
+            lastLivePoll=DateTime.MinValue;if(!liveBusy)PollLive();return;
+          }
+          if(snap.Phase=="ChampSelect")lastPush=DateTime.UtcNow;
+          else lastLivePoll=DateTime.MinValue;
+          PublishLive(snap,newFeed);
+        }));}catch(InvalidOperationException){}
+      },LiveClient.ReadLockfile);
+      events=stream;events.Start();
+    }
+    void Pulse(){
+      if(closing||Program.Test)return;
+      var now=DateTime.UtcNow;
+      Rectangle area;
+      string scene=Win.Scene(out area);
+      if(scene!=""&&area!=clientArea){
+        clientArea=area;
+        if(options.overlayCorner!="free")ApplyOverlayLayout(false);
+      }
+      if(scene!=currentScene){
+        currentScene=scene;lastCapture=DateTime.MinValue;
+        CancelCapture();
+        if(scene!="")lastLivePoll=DateTime.MinValue;
+      }
+      int period=scene=="game"&&options.detect?60:scene=="lobby"||phase=="ChampSelect"?60:225;
+      if(period!=pulse.Interval)pulse.Interval=period;
+      double sincePush=(now-lastPush).TotalMilliseconds;
+      int poll=phase=="ChampSelect"?(sincePush<1600?550:115):scene=="lobby"?320:1800;
+      if(options.lcu&&!liveBusy&&(now-lastLivePoll).TotalMilliseconds>=poll)PollLive();
       if(options.autoHide&&(autoPopup||lastScene!="")&&(overlay.Visible||autoHidden)){
-        Rectangle r;
-        string fgScene=Win.Scene(out r);
         IntPtr fg=Win.GetForegroundWindow();
-        bool ours=fg==Handle||fg==overlay.Handle;
-        if(fgScene==""&&!ours){
-          if(overlay.Visible&&++offFocusTicks>=3){autoHidden=true;overlay.Hide();State();}
+        if(scene==""&&fg!=Handle&&fg!=overlay.Handle){
+          if(overlay.Visible&&++offFocusTicks>=2){autoHidden=true;overlay.Hide();State();}
         }else{
           offFocusTicks=0;
-          if(autoHidden&&!suppressed){autoHidden=false;overlay.Show();Win.SetWindowPos(overlay.Handle,new IntPtr(-1),0,0,0,0,0x13);overlay.ClickThrough(locked);State();}
+          if(autoHidden&&!suppressed&&scene!=""){autoHidden=false;overlay.Show();Win.SetWindowPos(overlay.Handle,new IntPtr(-1),0,0,0,0,0x13);overlay.ClickThrough(locked);State();}
         }
       }
-      if(options.detect&&!working)Scan(true);
+      if(scene=="lobby"&&lcuConnected&&phase=="ChampSelect"){
+        lastScene=scene;noCards=0;
+        if(options.autoLobby)ShowFloat(true);
+        return;
+      }
+      if(options.detect&&!working&&scene!=""&&(scene!="lobby"||options.autoLobby))Scan(true);
     }
     async void PollLive(){
       liveBusy=true;lastLivePoll=DateTime.UtcNow;
+      int revision=liveRevision;
+      bool select=phase=="ChampSelect",tryLive=currentScene!="lobby";
       try{
-        var snap=await Task.Run(()=>LiveClient.Poll(options.lcu));
-        if(IsDisposed)return;
-        bool stateChanged=snap.LcuConnected!=lcuConnected||snap.LiveConnected!=liveConnected||snap.Phase!=phase||snap.GameMode!=gameMode;
-        lcuConnected=snap.LcuConnected;liveConnected=snap.LiveConnected;phase=snap.Phase;gameMode=snap.GameMode;gameTime=snap.GameTime;
-        if(stateChanged){
-          if(debugMode)Program.Log("Live state lcu="+lcuConnected+" live="+liveConnected+" phase="+phase+" mode="+gameMode);
-          State();
-        }
-        var payload=new{type="live",source=snap.Source,phase=snap.Phase,gameMode=snap.GameMode,gameTime=snap.GameTime,
-          mine=snap.Mine,team=snap.Team,bench=snap.Bench,enemies=snap.Enemies,allies=snap.Allies,inhibitors=snap.Inhibitors};
-        string digest=Program.Json.Serialize(new{snap.Source,snap.Phase,snap.Mine,snap.Team,snap.Bench,snap.Enemies,snap.Inhibitors});
-        if(digest!=lastLiveDigest||(snap.LiveConnected&&++liveTicks%6==0)){
-          lastLiveDigest=digest;
-          Send(payload);overlay.Send(payload);
-        }
+        var snap=await Task.Run(()=>LiveClient.Poll(true,select,tryLive));
+        if(closing||IsDisposed||revision!=liveRevision||!options.lcu)return;
+        if(!snap.LcuConnected&&eventFeed){eventFeed=false;State();}
+        PublishLive(snap,false);
       }catch(Exception ex){
-        if(debugMode)Program.Log("PollLive: "+ex.Message);
+        if(debugMode)Program.Log("PollLive: "+ex.GetType().Name);
       }finally{liveBusy=false;}
     }
+    void PublishLive(LiveSnapshot snap,bool forceState){
+      bool selecting=snap.Phase=="ChampSelect"&&snap.LcuConnected;
+      if(selecting&&phase!="ChampSelect")suppressed=false;
+      if(phase=="ChampSelect"&&!selecting){
+        lastPush=DateTime.MinValue;
+        if(autoPopup)HideFloat(false);
+        suppressed=false;
+      }
+      bool stateChanged=forceState||snap.LcuConnected!=lcuConnected||snap.LiveConnected!=liveConnected||snap.Phase!=phase||snap.GameMode!=gameMode;
+      lcuConnected=snap.LcuConnected;liveConnected=snap.LiveConnected;phase=snap.Phase;gameMode=snap.GameMode;gameTime=snap.GameTime;
+      if(stateChanged){
+        if(debugMode)Program.Log("Live state lcu="+lcuConnected+" live="+liveConnected+" phase="+phase+" mode="+gameMode);
+        State();
+      }
+      var payload=new{type="live",measure=Program.Test,source=snap.Source,phase=snap.Phase,gameMode=snap.GameMode,gameTime=snap.GameTime,
+        mine=snap.Mine,team=snap.Team,bench=snap.Bench,enemies=snap.Enemies,allies=snap.Allies,inhibitors=snap.Inhibitors};
+      latestLive=payload;hasRoster=selecting&&!string.IsNullOrEmpty(snap.Mine);
+      string digest=Program.Json.Serialize(new{snap.Source,snap.Phase,snap.Mine,snap.Team,snap.Bench,snap.Enemies,snap.Inhibitors});
+      if(digest!=lastLiveDigest||(snap.LiveConnected&&++liveTicks%6==0)){
+        lastLiveDigest=digest;
+        overlay.Send(payload);Send(payload);
+      }
+      if(selecting&&options.autoLobby&&!suppressed&&!Program.Test){
+        Rectangle area;
+        if(Win.Scene(out area)=="lobby"){
+          if(area!=clientArea){clientArea=area;if(options.overlayCorner!="free")ApplyOverlayLayout(false);}
+          lastScene="lobby";ShowFloat(true);
+        }
+      }
+    }
     async void Scan(bool auto){
-      if(working||!overlay.Ready||Program.Test)return;
-      Rectangle r;
-      string scene=Win.Scene(out r);
-      if(auto&&scene==""){
-        if(Win.GetForegroundWindow()!=overlay.Handle&&Win.GetForegroundWindow()!=Handle&&!autoHidden)Miss();
+      if(!overlay.Ready||Program.Test||closing)return;
+      var now=DateTime.UtcNow;
+      if(working||awaitingFrame!=0&&(now-sentFrameAt).TotalMilliseconds<600){
+        if(!auto)manualPending=true;
         return;
       }
-      if(auto&&(DateTime.UtcNow-lastCapture).TotalMilliseconds<1300)return;
+      if(manualPending){manualPending=false;auto=false;}
+      Rectangle r;
+      string scene=Win.Scene(out r);
       if(scene==""){
-        var active=overlay.Visible?overlay:(Surface)this;
-        active.Send(new{type="toast",text="Mở cửa sổ LoL, rồi nhấn "+Shortcut(1)+". Bạn cũng có thể nhập ảnh trong So sánh."});return;
+        if(!auto){
+          var active=overlay.Visible?overlay:(Surface)this;
+          active.Send(new{type="toast",text="Mở cửa sổ LoL, rồi nhấn "+Shortcut(1)+". Bạn cũng có thể nhập ảnh trong So sánh."});
+        }
+        return;
       }
+      if(!auto&&scene!=currentScene){
+        currentScene=scene;lastLivePoll=DateTime.MinValue;CancelCapture();
+      }
+      if(!auto&&scene=="lobby"&&lcuConnected&&phase=="ChampSelect"&&hasRoster){
+        // Alt+F9 can restore the known roster without hiding the panel for a screenshot.
+        if(r!=clientArea){clientArea=r;if(options.overlayCorner!="free")ApplyOverlayLayout(false);}
+        lastScene=scene;ClearBadges();overlay.Send(latestLive);ShowFloat();
+        lastLivePoll=DateTime.MinValue;if(!liveBusy)PollLive();
+        return;
+      }
+      if(auto&&scene=="lobby"&&(options.lcu&&lcuConnected||!options.autoLobby))return;
+      if(auto&&scene=="lobby"&&(now-lastCapture).TotalMilliseconds<275)return;
       if(scene!=lastScene){lastScene=scene;noCards=0;ClearBadges();}
       if(!auto)suppressed=false;
       if(scene=="lobby")ClearBadges();
-      if(auto&&scene=="lobby"&&lcuConnected&&phase=="ChampSelect"){
-        noCards=0;ShowFloat(true);return;
-      }
-      working=true;
-      lastCapture=DateTime.UtcNow;
+      working=true;lastCapture=now;
+      int revision=captureFrame;
+      var clock=Stopwatch.StartNew();
       bool wasVisible=overlay.Visible;
       try{
-        if(!auto&&wasVisible){overlay.Hide();await Task.Delay(95);}
+        if(!auto&&wasVisible){overlay.Hide();await Task.Delay(16);}
         Rectangle current;
         if(Win.Scene(out current)!=scene||current!=r)return;
-        int frame=++captureFrame;
-        capturedArea=r;
-        var image=await Task.Run(()=>Win.Capture(r,scene,auto));
-        if(IsDisposed||frame!=captureFrame||Win.Scene(out current)!=scene||current!=r)return;
+        var image=await Task.Run(()=>grabber.Capture(r,scene,auto));
+        if(closing||IsDisposed||revision!=captureFrame||Win.Scene(out current)!=scene||current!=r)return;
+        if(auto&&scene=="lobby"&&options.lcu&&lcuConnected)return;
         if(!auto)ShowFloat();
         if(image==null){Miss();return;}
-        overlay.Send(new{type="capture",frame=frame,value=image,scene=scene,automatic=auto});
+        if(image.Same)return;
+        captureClock=clock;
+        capturedArea=r;
+        sentFrameAt=DateTime.UtcNow;
+        awaitingFrame=++captureFrame;
+        overlay.Send(new{type="capture",frame=captureFrame,value=image.Image,fraction=image.Fraction,scene=scene,automatic=auto});
       }catch(Exception ex){
         Program.Log(ex.Message);
         if(!auto)Send(new{type="toast",text="Không chụp được cửa sổ. Hãy thử chế độ không viền."});
-      }finally{working=false;if(!IsDisposed&&!auto&&wasVisible)ShowFloat();}
+      }finally{
+        working=false;
+        if(closing)grabber.Dispose();
+        else if(!auto&&wasVisible&&!suppressed)ShowFloat();
+        if(manualPending&&awaitingFrame==0&&!closing){manualPending=false;Scan(false);}
+      }
     }
     void Schedule(){
       next=options.hours>0?DateTime.UtcNow.AddHours(options.hours):DateTime.MaxValue;
@@ -669,6 +780,7 @@ namespace AramVn {
       string liveText=await Web.CoreWebView2.ExecuteScriptAsync("(document.querySelector('.inhib-strip')?.innerText||'')+' | '+(document.querySelector('.counter-box')?.innerText||'')");
       Program.Log("LiveMock "+liveText);
       if(!liveText.Contains("Nhà lính địch")||!liveText.Contains("Chống hồi máu"))throw new Exception("Missing live inhib/counter UI");
+      await TestOverlayLatency();
       Win.SendMessage(Handle,0x0312,10,0);
       if((Win.GetWindowLong(overlay.Handle,-20)&32)==0)throw new Exception("Click-through failed");
       Win.SendMessage(Handle,0x0312,10,0);

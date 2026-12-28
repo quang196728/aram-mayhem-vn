@@ -1,5 +1,13 @@
 # Lịch sử phát hành
 
+## 2.2.0
+
+- Tự mở lớp phủ ở sảnh chọn tướng khi kết nối được League Client. Nhận sự kiện đổi tướng và ghế chờ qua WebSocket, có kiểm tra định kỳ dự phòng. Lớp phủ bám theo cửa sổ LoL khi chọn vị trí neo góc.
+- Đưa tối đa ba tướng có thứ hạng cao nhất trên ghế chờ lên hàng nút **Đổi**. Bấm một lần để gửi yêu cầu. Khi chỉ ghế chờ thay đổi, giữ nguyên danh sách lõi bên dưới.
+- Thêm nút **Bật tự quét** trên thanh chính. Trong trận, chu kỳ kiểm tra mục tiêu là 60 ms. Tái sử dụng bộ nhớ, bỏ qua ảnh trùng và chỉ xử lý vùng chứa thẻ khi tự quét.
+- Hiện sớm số liệu các lõi đã nhận ra. Đọc tên lõi trùng biểu tượng bằng các gói ngôn ngữ Windows OCR sẵn có trên máy. Bỏ kết quả cũ khi người chơi đổi thẻ.
+- Bổ sung kiểm thử tốc độ, trường hợp chỉ đổi một thẻ, OCR trả kết quả muộn và hiển thị nhãn khi bảng phụ đang ẩn.
+
 ## 2.1.0
 
 - Thêm nhãn nhấp xuyên trên từng thẻ lõi trong cửa sổ LoL. Chọn **Gọn trong trận**, **Nhãn và bảng** hoặc **Chỉ bảng**. Nhãn ẩn khi rời game.

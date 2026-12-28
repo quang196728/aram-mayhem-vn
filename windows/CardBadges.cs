@@ -118,6 +118,8 @@ namespace AramVn {
     int captureFrame,shownFrame;
     DateTime badgeExpiry;
     bool ocrBusy;
+    TitleRequest nextTitle;
+    Surface nextReader;
     string ocrLanguages="";
     bool ShowingBadges {get{return badgeTimer.Enabled;}}
     void ClearBadges(){
@@ -133,9 +135,9 @@ namespace AramVn {
       if(json.Length>8500||suppressed||options.cards=="panel")return;
       try{
         var packet=Program.Json.Deserialize<CardPacket>(json);
-        Rectangle area;
+        Rectangle area=capturedArea;
         if(packet==null||packet.frame!=captureFrame||packet.frame<shownFrame||packet.cards==null||
-          packet.cards.Length<2||packet.cards.Length>4||Win.Scene(out area)!="game"||area!=capturedArea)return;
+          packet.cards.Length<2||packet.cards.Length>4||(!Program.Test&&(Win.Scene(out area)!="game"||area!=capturedArea)))return;
         var bounds=packet.cards.Select(c=>c.Position(area)).ToArray();
         if(bounds.Any(p=>p.IsEmpty))return;
         for(int i=1;i<bounds.Length;i++)if(bounds[i].Left<bounds[i-1].Right)return;
@@ -147,8 +149,9 @@ namespace AramVn {
         }
         noCards=0;
         badgeExpiry=DateTime.UtcNow.AddSeconds(options.detect?4:9);
-        badgeTimer.Start();
-        if(debugMode)Program.Log("Card labels "+packet.cards.Length+" / "+area.Width+"x"+area.Height);
+        if(Program.Test&&probeDone!=null)probeDone.TrySetResult("cards"+bounds.Length);
+        else badgeTimer.Start();
+        if(debugMode)Program.Log("Capture to "+packet.cards.Length+" labels "+captureClock.ElapsedMilliseconds+" ms / "+area.Width+"x"+area.Height);
       }catch(Exception ex){ClearBadges();if(debugMode)Program.Log("Card labels: "+ex.Message);}
     }
     async void RecognizeTitles(string json,Surface from){
@@ -156,14 +159,25 @@ namespace AramVn {
       TitleRequest req;
       try{req=Program.Json.Deserialize<TitleRequest>(json);}catch{return;}
       if(req==null)return;
-      string[][] result=new string[0][];
-      if(!ocrBusy&&options.ocr){
-        ocrBusy=true;
-        try{result=await Task.Run(()=>CardOcr.Read(req.crops));}
-        catch(Exception ex){if(debugMode)Program.Log("OCR: "+ex.GetType().Name);}
-        finally{ocrBusy=false;}
+      if(ocrBusy){
+        // Keep only the latest pending title request. A superseded frame will
+        // be discarded in the WebView even if its OCR returns successfully.
+        if(nextTitle!=null&&!nextReader.IsDisposed)
+          nextReader.Send(new{type="ocr",token=nextTitle.token,readings=new string[0][]});
+        nextTitle=req;nextReader=from;return;
       }
-      if(!IsDisposed&&!from.IsDisposed)from.Send(new{type="ocr",token=req.token,readings=result});
+      ocrBusy=true;
+      try{
+        while(req!=null&&!closing){
+          string[][] result=new string[0][];
+          if(options.ocr){
+            try{result=await Task.Run(()=>CardOcr.Read(req.crops));}
+            catch(Exception ex){if(debugMode)Program.Log("OCR: "+ex.GetType().Name);}
+          }
+          if(!closing&&!from.IsDisposed)from.Send(new{type="ocr",token=req.token,readings=result});
+          req=nextTitle;from=nextReader;nextTitle=null;nextReader=null;
+        }
+      }finally{ocrBusy=false;}
     }
   }
 }

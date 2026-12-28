@@ -109,11 +109,20 @@ namespace AramVn {
       }
     }
 
-    public static LiveSnapshot Poll(bool includeLcu) {
+    public static LiveSnapshot Poll(bool includeLcu, bool inSelect=false, bool tryLive=true) {
       var snap = new LiveSnapshot();
       LockfileInfo lf = includeLcu ? ReadLockfile() : null;
       if (lf != null) {
         string baseUrl = "https://127.0.0.1:" + lf.Port;
+        // During selection a single snapshot suffices. Re-check the phase if the session ended.
+        if(inSelect){
+          try{
+            string body=RequestLocal(baseUrl+"/lol-champ-select/v1/session","GET",lf.Password,null,350);
+            ParseChampSelectJson(body,snap);
+            snap.LcuConnected=true;snap.Phase="ChampSelect";snap.Source="lcu";
+            return snap;
+          }catch{snap=new LiveSnapshot();}
+        }
         try {
           string phaseRaw = RequestLocal(baseUrl + "/lol-gameflow/v1/gameflow-phase", "GET", lf.Password, null, 900);
           snap.LcuConnected = true;
@@ -123,22 +132,11 @@ namespace AramVn {
             ParseChampSelectJson(sessionRaw, snap);
             snap.Source = "lcu";
           }
-          if (snap.Phase == "ChampSelect" || snap.Phase == "InProgress" || snap.Phase == "GameStart") {
-            try {
-              string gfRaw = RequestLocal(baseUrl + "/lol-gameflow/v1/session", "GET", lf.Password, null, 900);
-              var gf = Json.DeserializeObject(gfRaw) as Dictionary<string, object>;
-              var map = gf != null && gf.ContainsKey("gameData") ? gf["gameData"] as Dictionary<string, object> : null;
-              var q = map != null && map.ContainsKey("queue") ? map["queue"] as Dictionary<string, object> : null;
-              if (q != null && q.ContainsKey("gameMode") && q["gameMode"] != null) {
-                snap.GameMode = q["gameMode"].ToString();
-              }
-            } catch {}
-          }
         } catch {
           snap.LcuConnected = false;
         }
       }
-      if (!snap.LcuConnected || snap.Phase == "InProgress" || snap.Phase == "GameStart" || snap.Phase == "Reconnect") {
+      if ((!snap.LcuConnected && tryLive) || snap.Phase == "InProgress" || snap.Phase == "GameStart" || snap.Phase == "Reconnect") {
         try {
           string allRaw = RequestLocal("https://127.0.0.1:2999/liveclientdata/allgamedata", "GET", null, null, 900);
           ParseAllGameDataJson(allRaw, snap);
@@ -165,6 +163,9 @@ namespace AramVn {
     public static void ParseChampSelectJson(string raw, LiveSnapshot snap) {
       var obj = Json.DeserializeObject(raw) as Dictionary<string, object>;
       if (obj == null) return;
+      ParseChampSelect(obj,snap);
+    }
+    public static void ParseChampSelect(Dictionary<string,object> obj, LiveSnapshot snap) {
       int localCell = obj.ContainsKey("localPlayerCellId") ? ToInt(obj["localPlayerCellId"]) : -1;
       snap.Team.Clear();
       snap.Bench.Clear();

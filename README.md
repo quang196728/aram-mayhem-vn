@@ -11,12 +11,13 @@ Trợ lý tiếng Việt cho chế độ ARAM Hỗn Loạn trong Liên Minh Huy�
 1. Trên Windows 10 hoặc 11 x64, chạy `ARAM-Mayhem-VN.exe`. Nếu dùng ZIP, giải nén **toàn bộ** rồi mở file cùng tên ở thư mục ngoài cùng. Ứng dụng dùng [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) và .NET Framework 4.8. Bộ phát hành đã kèm Python cho trình cập nhật.
 2. Nhấn `/`, gõ tên tướng không dấu hoặc danh hiệu rồi nhấn Enter. Chọn ngôi sao để lưu tướng hay chơi. Bấm vào biểu tượng đồ hoặc kỹ năng để xem mô tả.
 3. Đặt trò chơi ở chế độ **Không viền** hoặc **Cửa sổ**. Để ứng dụng chạy, có thể thu nhỏ cửa sổ chính.
-4. Nhấn **Alt + F8** để bật lớp phủ. Kéo thanh trên cùng để đặt lại vị trí. Trong **Cài đặt**, bạn có thể đổi độ đậm và bật **Tự nhận diện thẻ lõi**.
+4. Lớp phủ tự mở ở sảnh chọn tướng khi kết nối được với League Client. Nhấn **Bật tự quét** trên thanh chính một lần để tự hiện số liệu trên từng thẻ lõi trong trận. Tùy chọn được lưu trên máy.
+5. Nhấn **Alt + F8** để ẩn hoặc hiện lớp phủ. Kéo thanh trên cùng để đặt vị trí tự do, hoặc chọn góc trong Cài đặt để lớp phủ bám theo cửa sổ LoL.
 
 | Phím | Thao tác |
 | --- | --- |
 | Alt + F8 | Bật hoặc ẩn lớp phủ |
-| Alt + F9 | Quét ảnh cửa sổ LoL đang ở phía trước để tìm các thẻ lõi hoặc tướng |
+| Alt + F9 | Quét lõi trong trận hoặc làm mới sảnh từ League Client. Nếu thiếu dữ liệu sảnh, dùng ảnh cửa sổ LoL |
 | Alt + F10 | Bật hoặc tắt nhấp xuyên lớp phủ để thao tác chuột trong game |
 | / | Chọn tướng trong ứng dụng |
 | C | So sánh tối đa bốn lõi |
@@ -36,9 +37,17 @@ Trợ lý tiếng Việt cho chế độ ARAM Hỗn Loạn trong Liên Minh Huy�
 - **Lối lên đồ** có các bộ ba, giày, phép bổ trợ, trang bị tình huống và ưu tiên kỹ năng kèm tỉ lệ thắng và số trận. Chi tiết bao gồm các món đầu cho lõi Vũ Khí Định Mệnh nếu đủ dữ liệu.
 - **Combo** lọc theo tướng, tên lõi và kiểu kết hợp. Một số bộ liệt kê nhiều lựa chọn thay thế. Mở đường dẫn gốc để xem cách phối hợp.
 
+### Đổi tướng ngay trên lớp phủ
+
+Khi LoL ở phía trước, ba nút phía trên ghế chờ hiển thị các tướng có thứ hạng cao nhất đang có, kèm bậc và tỉ lệ thắng. Bấm vào **Đổi** hoặc bất kỳ vị trí nào trên một trong ba nút để gửi yêu cầu đổi đúng tướng đó. Tướng có thể đã bị đồng đội lấy trước khi yêu cầu đến client. Nếu đang ở chế độ nhấp xuyên, nhấn **Alt + F10** trước khi thao tác.
+
+![Ba lựa chọn đổi tướng trên sảnh giả lập](docs/sanh-chon-tuong.png)
+
+Ứng dụng nhận thay đổi tướng và ghế chờ qua WebSocket cục bộ. Khi không có sự kiện gần đây, ứng dụng kiểm tra lại sảnh khoảng 120 ms một lần trong giai đoạn chọn tướng. Khi đang nhận sự kiện, vẫn có lần kiểm tra dự phòng khoảng nửa giây một lần. Nếu không kết nối được LCU, có thể dùng ảnh chụp cửa sổ qua **Alt + F9** hoặc tự quét. Để tắt tự mở sảnh, vào **Cài đặt → Tự hiện bảng chọn tướng**.
+
 ### Xem số liệu trên thẻ lõi
 
-Khi hiện 3 hoặc 4 lựa chọn, bấm **Alt + F9**. Nhãn trên thẻ hiển thị bậc, gợi ý, tỉ lệ thắng, chênh lệch theo điểm phần trăm, hạng và số trận. Với Vũ Khí Định Mệnh, nhãn có thể kèm biểu tượng món đầu. Nhãn cho phép nhấp xuyên, tự ẩn khi rời game hoặc đổi kích thước cửa sổ. Khi quét thủ công, nhãn tự tắt sau khoảng 9 giây. **Alt + F8** ẩn ngay lớp phủ.
+Khi hiện 3 hoặc 4 lựa chọn, nếu chưa bật tự quét, bấm **Alt + F9**. Nhãn trên thẻ hiển thị bậc, gợi ý, tỉ lệ thắng, chênh lệch theo điểm phần trăm, hạng và số trận. Với Vũ Khí Định Mệnh, nhãn có thể kèm biểu tượng món đầu. Nhãn cho phép nhấp xuyên, tự ẩn khi rời game hoặc đổi kích thước cửa sổ. Khi quét thủ công, nhãn tự tắt sau khoảng 9 giây. **Alt + F8** ẩn ngay lớp phủ.
 
 | Cài đặt → Số liệu trên thẻ | Cách hiển thị |
 | --- | --- |
@@ -46,7 +55,7 @@ Khi hiện 3 hoặc 4 lựa chọn, bấm **Alt + F9**. Nhãn trên thẻ hiển
 | Nhãn và bảng | Hiện nhãn kèm bảng so sánh. Kéo bảng sang góc khác nếu che thẻ. |
 | Chỉ bảng | Xem thông tin trong cửa sổ nhỏ. |
 
-Tự nhận diện mặc định tắt. Bật **Cài đặt → Tự nhận diện thẻ lõi** để quét định kỳ vùng LoL đang ở phía trước. Đổi ba phím tắt ở **Cài đặt → Phím tắt** với Alt và một phím từ F5 đến F11. Khi so sánh thủ công, thêm ba lõi rồi bấm **Thêm lõi thứ tư** nếu cần.
+Tự quét ảnh mặc định tắt. Bật từ thanh chính hoặc **Cài đặt → Tự nhận diện thẻ lõi**. Khi cửa sổ trận đấu ở phía trước, ứng dụng đặt chu kỳ kiểm tra 60 ms, chỉ xử lý vùng trên chứa thẻ và bỏ qua các khung giống nhau. Đây là chu kỳ mục tiêu. Tổng thời gian còn phụ thuộc vào tải máy, thao tác chụp, nhận diện và hiển thị. Khi phải đọc tên, các nhãn đã rõ vẫn xuất hiện trước. Kết quả đọc chậm của lượt cũ được bỏ qua khi có lượt mới. Đổi ba phím tắt ở **Cài đặt → Phím tắt** với Alt và một phím từ F5 đến F11. Khi so sánh thủ công, thêm ba lõi rồi bấm **Thêm lõi thứ tư** nếu cần.
 
 ![Ví dụ so sánh bốn lựa chọn trong khung thử nghiệm](docs/so-sanh-4-loi.png)
 
@@ -64,7 +73,7 @@ Mặc định kiểm tra lúc mở và mỗi **3 giờ** khi ứng dụng đang 
 
 ## Dữ liệu
 
-Bản 2.1.0 đi kèm dữ liệu **26.24**, gồm 173 tướng, 239 lõi, 425 combo đã lọc và 64.451.257 trận trong mẫu TQ. Mã dữ liệu của client là 16.24.1. Số lượng có thể đổi theo đợt cập nhật.
+Bản 2.2.0 đi kèm dữ liệu **26.24**, gồm 173 tướng, 239 lõi, 425 combo đã lọc và 64.451.257 trận trong mẫu TQ. Mã dữ liệu của client là 16.24.1. Số lượng có thể đổi theo đợt cập nhật.
 
 - Dữ liệu từ [arammayhem.com](https://arammayhem.com/data/) theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Dùng tỉ lệ chọn chung của lõi và danh mục combo. Đã ghép tên tiếng Việt và lọc các combo thiếu lõi.
 - [czgreat/aramhex-data](https://github.com/czgreat/aramhex-data) theo [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Dùng cho mục đích **phi thương mại**. Tỉ lệ thắng, tỉ lệ chọn và xếp hạng tướng, số trận và số trận thắng của lõi, phép bổ trợ và trang bị lấy từ một mẫu máy chủ Trung Quốc. Kết quả có thể khác máy chủ Việt Nam. Nhóm người chơi do nguồn ước tính, không phải bậc xếp hạng Riot.
@@ -83,10 +92,15 @@ node tools/reference.cjs
 npm.cmd test
 python tests/test_update.py
 npm.cmd run test:ui
+npm.cmd run bench
 python tools/package_windows.py
 ```
 
-Bộ kiểm tra giao diện có cả khung thẻ tổng hợp dùng biểu tượng hiện có. Trên máy Windows 10/11 x64, phần OCR biên dịch với WinMetadata của Windows và .NET Framework. OCR có thể tắt trong Cài đặt.
+Bộ kiểm tra giao diện có cả khung thẻ tổng hợp dùng biểu tượng hiện có. Lệnh `npm.cmd run bench` đo thời gian xử lý lần đầu, trung vị và phân vị 95 trong Chrome. Có thể truyền đường dẫn đến `bin/app` của bản cũ để so sánh. Bài thử ba thẻ và nhận diện sảnh qua ảnh dùng thêm các ảnh mẫu cục bộ `.cache/shot-yasuo.webp` và `.cache/shot-champ.webp` nếu có.
+
+Bản Windows hỗ trợ `ARAM-Mayhem-VN.exe --self-test`. Đọc `%LOCALAPPDATA%\ARAMMayhemVN\test.log` để xem thời gian từ gói chọn tướng giả lập đến bố cục WebView2 và từ ảnh trong RAM đến khi đặt nhãn. Bài đo này loại trừ thời gian chờ LoL, chụp màn hình, OCR và làm tươi màn hình. Muốn xem số đo trong trận, tạo tệp trống `%LOCALAPPDATA%\ARAMMayhemVN\debug.txt` trước khi mở công cụ, rồi tìm dòng `Capture to` trong `app.log`. Dòng này tính từ lúc bắt đầu quét tới khi đặt nhãn. Xóa tệp `debug.txt` và mở lại để tắt ghi chẩn đoán.
+
+Trên máy Windows 10/11 x64, phần OCR biên dịch với WinMetadata của Windows và .NET Framework. OCR có thể tắt trong Cài đặt.
 
 Quy trình đóng gói Windows dùng trình biên dịch .NET Framework x64 trên máy và tải WebView2 SDK cùng Python Embeddable có kiểm tra SHA-256. Các tệp phát hành ở `dist`. Mở `app/index.html` sau khi tạo dữ liệu để dùng riêng phần tra cứu trên trình duyệt. Lớp phủ, phím tắt toàn hệ thống và cập nhật nền thuộc bản Windows.
 
