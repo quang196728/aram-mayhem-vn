@@ -566,3 +566,19 @@ p.sample-warning{margin-top:8px}
 @media(max-width:980px){.live-pill{display:none}}
 
 
+/* So sánh tối đa bốn lõi */
+.add-fourth{margin:9px auto 0;display:flex;font-size:12px}
+@media(min-width:741px){
+  .picks.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.mini .picks.four .picked{padding:5px 10px;gap:2px}
+.mini .picks.four .picked .line{min-height:24px}
+.mini .picks.four .picked .symbol{width:23px;height:23px}
+.mini .picks.four .stat strong{font-size:14px}
+.mini .picks.four .picked details{padding-top:2px}
+.mini .picks.four .picked .line b{font-size:11.5px}
+.mini .picks.four .picked .stat{font-size:12px}
+.mini .picks.four .picked .stat .verdict{padding:1px 5px}
+.mini .picks.four .picked-top{top:1px}
+.mini .add-fourth{font-size:11px;margin-top:5px}
+

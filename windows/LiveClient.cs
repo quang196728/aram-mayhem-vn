@@ -82,7 +82,12 @@ namespace AramVn {
     }
 
     static string RequestLocal(string url, string method, string basicAuth, string body, int timeoutMs) {
-      var req = (HttpWebRequest)WebRequest.Create(url);
+      var endpoint = new Uri(url);
+      if (endpoint.Scheme != Uri.UriSchemeHttps || endpoint.Host != "127.0.0.1")
+        throw new InvalidOperationException("Chỉ nhận kết nối LoL trên máy.");
+      var req = (HttpWebRequest)WebRequest.Create(endpoint);
+      req.Proxy = null;
+      req.AllowAutoRedirect = false;
       req.Method = method;
       req.Timeout = timeoutMs;
       req.ReadWriteTimeout = timeoutMs;

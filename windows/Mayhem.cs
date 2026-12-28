@@ -30,7 +30,7 @@ namespace AramVn {
       Directory.CreateDirectory(Profile);
       bool first;
       using(var guard=new Mutex(true,Test?"Local\\AramMayhemVN_Test":"Local\\AramMayhemVN",out first)) {
-        if(!first) {MessageBox.Show("Ứng dụng đã mở. Dùng Alt + F8 để bật hoặc ẩn lớp phủ.","ARAM Mayhem VN");return;}
+        if(!first) {MessageBox.Show("Ứng dụng đã mở. Bạn có thể bật lớp phủ từ khay hệ thống.","ARAM Mayhem VN");return;}
         try { Application.Run(new Main()); }
         catch(Exception e){Error(e);}
       }
@@ -98,6 +98,15 @@ namespace AramVn {
           if(c.R+c.G*2+c.B>425)count++;
         }
         if(count>=7)return true;
+        int quad=Math.Min(step,(int)(b.Width*.241));
+        count=0;
+        for(int i=-3;i<=3;i+=2)for(int j=-1;j<=1;j++) {
+          int x=b.Width/2+quad*i/2+j*quad/6;
+          if(x<0||x>=b.Width)continue;
+          Color c=b.GetPixel(x,y);
+          if(c.R+c.G*2+c.B>425)count++;
+        }
+        if(count>=9)return true;
       }
       return false;
     }
@@ -163,10 +172,13 @@ namespace AramVn {
 
   public class Options {
     public int hours=3, opacity=95, x=int.MinValue, y=int.MinValue;
+    public int[] shortcuts={8,9,10};
+    public string cards="smart";
+    public bool ocr=true;
     public bool detect=false, lcu=true, autoHide=true, minimizeToTray=false, autoSpells=false;
     public string flashSlot="F", overlaySize="md", overlayCorner="tr";
   }
-  class Main:Surface {
+  partial class Main:Surface {
     readonly Surface overlay=new Surface(true);
     readonly Timer timer=new Timer{Interval=1000};
     readonly string config=Path.Combine(Program.Profile,"options.json");
@@ -186,6 +198,8 @@ namespace AramVn {
         try{options=Program.Json.Deserialize<Options>(File.ReadAllText(config))??new Options();}
         catch(Exception e){Program.Log(e.Message);}
       }
+      if(options.shortcuts==null||options.shortcuts.Length!=3||options.shortcuts.Distinct().Count()!=3||
+        options.shortcuts.Any(n=>n<5||n>11))options.shortcuts=new[]{8,9,10};
       if(options.flashSlot!="D"&&options.flashSlot!="F")options.flashSlot="F";
       if(options.overlaySize!="sm"&&options.overlaySize!="md"&&options.overlaySize!="lg")options.overlaySize="md";
       if(options.overlayCorner!="tr"&&options.overlayCorner!="tl"&&options.overlayCorner!="br"&&options.overlayCorner!="free")options.overlayCorner="tr";
@@ -198,17 +212,19 @@ namespace AramVn {
       ApplyOverlayLayout(true);
       if(Program.Test){Opacity=0;overlay.Opacity=0;options.hours=0;}
       else overlay.Opacity=Math.Min(1,Math.Max(.65,options.opacity*.01));
+      badgeTimer.Tick+=(s,e)=>CheckBadgeFocus();
       Receive=message=>HandleMessage(message,this);
       overlay.Receive=message=>HandleMessage(message,overlay);
       overlay.FormClosing+=(s,e)=>{if(e.CloseReason==CloseReason.UserClosing){e.Cancel=true;HideFloat();}};
       FormClosing+=(s,e)=>{
         if(!exiting&&!Program.Test&&options.minimizeToTray&&e.CloseReason==CloseReason.UserClosing){
           e.Cancel=true;Hide();
-          if(tray!=null)tray.ShowBalloonTip(1800,"ARAM Mayhem VN","Đang chạy trong khay hệ thống. Nhấn Alt + F8 để mở lớp phủ.",ToolTipIcon.Info);
+          if(tray!=null)tray.ShowBalloonTip(1800,"ARAM Mayhem VN","Đang chạy trong khay hệ thống. Nhấn "+Shortcut(0)+" để mở lớp phủ.",ToolTipIcon.Info);
         }
       };
       FormClosed+=(s,e)=>{
-        timer.Stop();
+        timer.Stop();badgeTimer.Dispose();
+        foreach(var badge in badges)badge.Dispose();
         for(int i=8;i<=10;i++)Win.UnregisterHotKey(Handle,i);
         if(tray!=null){tray.Visible=false;tray.Dispose();tray=null;}
         SaveOptions();overlay.Dispose();
@@ -218,17 +234,13 @@ namespace AramVn {
       Shown+=async(s,e)=>{
         try{
           var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Program.Profile,Program.Test?"WebTest":"Web"));
+          try{ocrLanguages=await Task.Run(()=>CardOcr.Languages());}catch{ocrLanguages="";}
           await Start(env);
           overlay.CreateControl();
           var handle=overlay.Handle;
           await overlay.Start(env);
           if(Program.Test){await SelfTest();return;}
-          keys=true;
-          badKeys.Clear();
-          string[] names={"Alt + F8","Alt + F9","Alt + F10"};
-          for(int i=8;i<=10;i++){
-            if(!Win.RegisterHotKey(Handle,i,0x4001,(uint)(0x70+i-1))){keys=false;badKeys.Add(names[i-8]);}
-          }
+          RegisterShortcuts();
           if(options.hours>0)next=DateTime.UtcNow.AddSeconds(3);
           timer.Start();
           State();
@@ -236,12 +248,43 @@ namespace AramVn {
         }catch(Exception ex){Program.Error(ex);Close();}
       };
     }
+    string Shortcut(int index){return "Alt + F"+options.shortcuts[index];}
+    void RegisterShortcuts(){
+      badKeys.Clear();
+      for(int i=0;i<3;i++){
+        if(!Win.RegisterHotKey(Handle,8+i,0x4001,(uint)(0x70+options.shortcuts[i]-1)))badKeys.Add(Shortcut(i));
+      }
+      keys=badKeys.Count==0;
+    }
+    void ChangeShortcut(string msg,Surface from){
+      var fields=msg.Split(':');
+      int index,key;
+      if(fields.Length!=3||!int.TryParse(fields[1],out index)||index<0||index>2||
+         !int.TryParse(fields[2],out key)||key<5||key>11)return;
+      if(options.shortcuts[index]!=key&&options.shortcuts.Contains(key)){
+        from.Send(new{type="toast",text="Phím này đã dùng cho thao tác khác."});State();return;
+      }
+      int previous=options.shortcuts[index];
+      for(int i=8;i<=10;i++)Win.UnregisterHotKey(Handle,i);
+      options.shortcuts[index]=key;
+      RegisterShortcuts();
+      if(badKeys.Contains(Shortcut(index))){
+        from.Send(new{type="toast",text="Không đăng ký được "+Shortcut(index)+". Đã giữ phím cũ."});
+        for(int i=8;i<=10;i++)Win.UnregisterHotKey(Handle,i);
+        options.shortcuts[index]=previous;
+        RegisterShortcuts();
+      }
+      SaveOptions();State();
+    }
     void InitTray(){
       var menu=new ContextMenuStrip();
       menu.Items.Add("Mở cửa sổ chính",null,delegate{ShowMain();});
-      menu.Items.Add("Bật/ẩn lớp phủ (Alt + F8)",null,delegate{Toggle();});
-      menu.Items.Add("Quét màn hình (Alt + F9)",null,delegate{Scan(false);});
-      menu.Items.Add("Khóa/mở nhấp xuyên (Alt + F10)",null,delegate{Lock();});
+      menu.Items.Add("Bật/ẩn lớp phủ",null,delegate{Toggle();});
+      menu.Items.Add("Quét màn hình",null,delegate{Scan(false);});
+      menu.Items.Add("Khóa/mở nhấp xuyên",null,delegate{Lock();});
+      menu.Opening+=(s,e)=>{
+        for(int i=0;i<3;i++)((ToolStripMenuItem)menu.Items[1+i]).ShortcutKeyDisplayString=Shortcut(i);
+      };
       menu.Items.Add("Kiểm tra cập nhật",null,delegate{CheckUpdates();});
       menu.Items.Add(new ToolStripSeparator());
       menu.Items.Add("Thoát",null,delegate{exiting=true;Close();});
@@ -290,6 +333,7 @@ namespace AramVn {
     void State(){
       var state=new{type="state",version=typeof(Main).Assembly.GetName().Version.ToString(3),kind=kind,interval=options.hours,opacity=options.opacity,detect=options.detect,
         @checked=check,overlay=overlay.Visible,locked=locked,keys=keys,badKeys=badKeys.ToArray(),available=available,releaseFailed=releaseFailed,
+        shortcuts=options.shortcuts,cards=options.cards,ocr=options.ocr,ocrLanguages=ocrLanguages,
         lcuEnabled=options.lcu,autoHide=options.autoHide,minimizeToTray=options.minimizeToTray,autoSpells=options.autoSpells,
         flashSlot=options.flashSlot,overlaySize=options.overlaySize,overlayCorner=options.overlayCorner,debug=debugMode,
         phase=phase,lcuConnected=lcuConnected,liveConnected=liveConnected,gameTime=gameTime,gameMode=gameMode};
@@ -307,16 +351,16 @@ namespace AramVn {
       }
     }
     void HideFloat(bool explicitHide=true){
-      if(explicitHide)suppressed=true;
+      if(explicitHide){autoHidden=false;suppressed=true;captureFrame++;ClearBadges();}
       overlay.Hide();autoPopup=false;
       if(explicitHide&&locked){locked=false;overlay.ClickThrough(false);}
       State();
     }
     void Toggle(){
-      if(overlay.Visible)HideFloat();else ShowFloat();
+      if(overlay.Visible||ShowingBadges)HideFloat();else ShowFloat();
     }
     void Lock(){
-      if(!keys||!overlay.Visible)return;
+      if(!overlay.Visible)return;
       locked=!locked;
       overlay.ClickThrough(locked);State();
     }
@@ -333,16 +377,27 @@ namespace AramVn {
     void HandleMessage(string msg,Surface from){
       int n;
       if(msg=="ready"){State();return;}
+      if(msg.StartsWith("hotkey:")&&!Program.Test){ChangeShortcut(msg,from);return;}
+      if(msg.StartsWith("titles:")){RecognizeTitles(msg.Substring(7),from);return;}
+      if(msg.StartsWith("labels:")&&from==overlay){PresentCards(msg.Substring(7));return;}
+      if(msg=="cards:both"||msg=="cards:panel"||msg=="cards:smart"){
+        options.cards=msg.Substring(6);ClearBadges();SaveOptions();State();return;
+      }
+      if(msg=="ocr:1"||msg=="ocr:0"){options.ocr=msg=="ocr:1";SaveOptions();State();return;}
       if(msg=="toggle")Toggle();
       if(msg=="hide")HideFloat();
       if(msg=="drag"&&from==overlay&&!locked){
         Win.ReleaseCapture();Win.SendMessage(overlay.Handle,0xA1,2,0);options.overlayCorner="free";SaveOptions();State();
       }
-      if(msg=="scan"&&!Program.Test)from.Send(new{type="toast",text="Chuyển sang LoL và nhấn Alt + F9 để quét ba lõi."});
+      if(msg=="scan"&&!Program.Test)from.Send(new{type="toast",text="Chuyển sang LoL và nhấn "+Shortcut(1)+" để quét lõi."});
       if(msg=="update"&&!Program.Test)CheckUpdates();
       if(msg=="restart"&&!Program.Test){RestartApp();return;}
       if(msg=="quit"&&!Program.Test){exiting=true;Close();return;}
       if(msg=="found"){noCards=0;autoHidden=false;ShowFloat(true);}
+      if(msg=="cardsOnly"&&ShowingBadges){
+        noCards=0;
+        if(autoPopup){HideFloat(false);autoHidden=false;}
+      }
       if(msg=="miss")Miss();
       if(msg=="cycleOpacity"){
         int nextOp=options.opacity>=92?84:(options.opacity>=78?70:98);
@@ -356,7 +411,7 @@ namespace AramVn {
       }
       if(msg=="auto:1"||msg=="auto:0"){
         options.detect=msg=="auto:1";
-        if(!options.detect&&autoPopup)HideFloat();
+        if(!options.detect){ClearBadges();if(autoPopup)HideFloat();}
         SaveOptions();State();
       }
       if(msg=="lcu:1"||msg=="lcu:0"){
@@ -427,6 +482,7 @@ namespace AramVn {
       }
     }
     void Miss(){
+      if(ShowingBadges)ClearBadges();
       if(++noCards==3){
         suppressed=false;
         if(autoPopup){HideFloat(false);overlay.Send(new{type="reset"});}
@@ -439,7 +495,7 @@ namespace AramVn {
         Send(new{type="updated"});overlay.Send(new{type="updated"});
       }
       if(options.lcu&&!liveBusy&&(DateTime.UtcNow-lastLivePoll).TotalMilliseconds>=1600)PollLive();
-      if(options.autoHide&&autoPopup&&(overlay.Visible||autoHidden)){
+      if(options.autoHide&&(autoPopup||lastScene!="")&&(overlay.Visible||autoHidden)){
         Rectangle r;
         string fgScene=Win.Scene(out r);
         IntPtr fg=Win.GetForegroundWindow();
@@ -480,26 +536,34 @@ namespace AramVn {
       Rectangle r;
       string scene=Win.Scene(out r);
       if(auto&&scene==""){
-        if(Win.GetForegroundWindow()!=overlay.Handle)Miss();
+        if(Win.GetForegroundWindow()!=overlay.Handle&&Win.GetForegroundWindow()!=Handle&&!autoHidden)Miss();
         return;
       }
       if(auto&&(DateTime.UtcNow-lastCapture).TotalMilliseconds<1300)return;
       if(scene==""){
         var active=overlay.Visible?overlay:(Surface)this;
-        active.Send(new{type="toast",text="Mở cửa sổ LoL, rồi nhấn Alt + F9. Bạn cũng có thể nhập ảnh trong So sánh."});return;
+        active.Send(new{type="toast",text="Mở cửa sổ LoL, rồi nhấn "+Shortcut(1)+". Bạn cũng có thể nhập ảnh trong So sánh."});return;
       }
-      if(scene!=lastScene){lastScene=scene;noCards=0;}
+      if(scene!=lastScene){lastScene=scene;noCards=0;ClearBadges();}
+      if(!auto)suppressed=false;
+      if(scene=="lobby")ClearBadges();
+      if(auto&&scene=="lobby"&&lcuConnected&&phase=="ChampSelect"){
+        noCards=0;ShowFloat(true);return;
+      }
       working=true;
       lastCapture=DateTime.UtcNow;
       bool wasVisible=overlay.Visible;
       try{
         if(!auto&&wasVisible){overlay.Hide();await Task.Delay(95);}
-        if(auto&&Win.GetForegroundWindow()==overlay.Handle)return;
+        Rectangle current;
+        if(Win.Scene(out current)!=scene||current!=r)return;
+        int frame=++captureFrame;
+        capturedArea=r;
         var image=await Task.Run(()=>Win.Capture(r,scene,auto));
-        if(IsDisposed)return;
+        if(IsDisposed||frame!=captureFrame||Win.Scene(out current)!=scene||current!=r)return;
         if(!auto)ShowFloat();
         if(image==null){Miss();return;}
-        overlay.Send(new{type="capture",value=image,scene=scene,automatic=auto});
+        overlay.Send(new{type="capture",frame=frame,value=image,scene=scene,automatic=auto});
       }catch(Exception ex){
         Program.Log(ex.Message);
         if(!auto)Send(new{type="toast",text="Không chụp được cửa sổ. Hãy thử chế độ không viền."});
@@ -537,7 +601,21 @@ namespace AramVn {
         return job.ExitCode;
       }
     }
+    void TestCardBadges(){
+      var sample=new CardInfo{x=.50,y=.29,step=.19,verdict="best",label="S  ·  Ưu tiên",
+        summary="72,0%   +12,9 pp",stats="#1/47   400.939 trận"};
+      var game=new Rectangle(-1920,0,1920,1080);
+      var pos=sample.Position(game);
+      if(pos.IsEmpty||!game.Contains(pos)||pos.Left+pos.Width/2!=-960)throw new Exception("Card position failed");
+      using(var badge=new CardBadge()){
+        badge.Present(sample,"",pos,95);
+        using(var img=new Bitmap(pos.Width,pos.Height))badge.DrawToBitmap(img,new Rectangle(Point.Empty,pos.Size));
+        if((Win.GetWindowLong(badge.Handle,-20)&0x08000020)!=0x08000020)throw new Exception("Card hit test failed");
+      }
+      Program.Log("PASS card geometry and click-through. OCR "+ocrLanguages);
+    }
     async Task SelfTest(){
+      TestCardBadges();
       for(int step=0;(!Ready||!overlay.Ready)&&step<120;step++)await Task.Delay(100);
       if(!Ready||!overlay.Ready)throw new Exception("WebView chưa sẵn sàng");
       string title=await Web.CoreWebView2.ExecuteScriptAsync("document.querySelector('h1').textContent");

@@ -1,0 +1,169 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace AramVn {
+  public class CardInfo {
+    public double x,y,step;
+    public string verdict,label,summary,stats,name;
+    public string[] items;
+    public Rectangle Position(Rectangle game){
+      if(!(x>.01&&x<.99&&y>.04&&y<.8&&step>.06&&step<.52))return Rectangle.Empty;
+      double gap=game.Width*step;
+      int w=(int)Math.Min(440,gap*.835);
+      if(w<116)return Rectangle.Empty;
+      int h=Math.Max(39,(int)(w*.19));
+      // Stay below the icon, with the bottom above the printed title.
+      int top=(int)Math.Round(game.Height*y+gap*.301)-h;
+      int left=(int)Math.Round(game.Width*x)-w/2;
+      if(top<0||top+h>game.Height||left<0||left+w>game.Width)return Rectangle.Empty;
+      return new Rectangle(game.X+left,game.Y+top,w,h);
+    }
+  }
+  public class CardPacket {
+    public int frame;
+    public string version;
+    public CardInfo[] cards;
+  }
+  public class TitleRequest {
+    public int token;
+    public string[] crops;
+  }
+
+  // Independent small topmost windows. They never activate or take mouse input.
+  sealed class CardBadge:Form {
+    CardInfo data;
+    readonly List<Bitmap> items=new List<Bitmap>();
+    string itemKey="";
+    protected override bool ShowWithoutActivation {get{return true;}}
+    protected override CreateParams CreateParams {
+      get {
+        var cp=base.CreateParams;
+        cp.ExStyle|=0x08000000|0x00080000|0x00000080|0x00000020;
+        return cp;
+      }
+    }
+    public CardBadge(){
+      ShowInTaskbar=false;TopMost=true;AutoScaleMode=AutoScaleMode.None;
+      StartPosition=FormStartPosition.Manual;FormBorderStyle=FormBorderStyle.None;
+      BackColor=Color.FromArgb(12,15,28);DoubleBuffered=true;
+    }
+    void ClearItems(){foreach(var item in items)item.Dispose();items.Clear();}
+    protected override void Dispose(bool disposing){if(disposing)ClearItems();base.Dispose(disposing);}
+    public void Present(CardInfo info,string version,Rectangle pos,int opacity){
+      data=info;
+      string key=version+":"+string.Join(",",info.items??new string[0]);
+      if(key!=itemKey){
+        itemKey=key;ClearItems();
+        if(Regex.IsMatch(version??"",@"^\d+\.\d+\.\d+$")){
+          foreach(string id in (info.items??new string[0]).Take(3)){
+            if(!Regex.IsMatch(id??"",@"^\d{1,8}$"))continue;
+            try{
+              using(var img=Image.FromFile(Path.Combine(Program.Root,"app","art",version,"items",id+".png")))
+                items.Add(new Bitmap(img));
+            }catch(IOException){}catch(ArgumentException){}
+          }
+        }
+      }
+      Bounds=pos;
+      Opacity=Program.Test?0:Math.Min(.99,Math.Max(.65,opacity*.01));
+      if(!Visible)Show();
+      Win.SetWindowPos(Handle,new IntPtr(-1),pos.X,pos.Y,pos.Width,pos.Height,0x0010);
+      Invalidate();
+    }
+    static void Line(Graphics g,string text,RectangleF area,float size,Color color,bool bold){
+      using(var style=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,
+          Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap})
+      using(var brush=new SolidBrush(color))
+      using(var font=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel))
+        g.DrawString(text??"",font,brush,area,style);
+    }
+    protected override void OnPaint(PaintEventArgs e){
+      if(data==null)return;
+      var g=e.Graphics;
+      g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
+      int w=ClientSize.Width,h=ClientSize.Height;
+      var color=data.verdict=="best"?Color.FromArgb(78,237,183):
+        data.verdict=="reroll"?Color.FromArgb(255,139,143):
+        data.verdict=="check"?Color.FromArgb(255,202,105):Color.FromArgb(185,173,255);
+      using(var bg=new LinearGradientBrush(ClientRectangle,Color.FromArgb(36,color),Color.FromArgb(6,color),90))
+        g.FillRectangle(bg,ClientRectangle);
+      using(var pen=new Pen(color,1))g.DrawRectangle(pen,0,0,w-1,h-1);
+      using(var brush=new SolidBrush(color))g.FillRectangle(brush,0,0,Math.Max(3,w/76),h);
+      int reserve=items.Count==0?0:h/2+4;
+      for(int i=0;i<items.Count;i++){
+        int unit=Math.Min(h/items.Count-1,h/2);
+        g.DrawImage(items[i],w-reserve+(reserve-unit)/2,(h-(unit+1)*items.Count)/2+i*(unit+1),unit,unit);
+      }
+      var rect=new RectangleF(4,0,w-8-reserve,h*.34f);
+      Line(g,data.label,rect,h*.255f,color,true);
+      rect.Y=h*.32f;rect.Height=h*.36f;
+      Line(g,data.summary,rect,h*.258f,Color.White,true);
+      rect.Y=h*.65f;rect.Height=h*.325f;
+      Line(g,data.stats,rect,Math.Min(h*.222f,w*.056f),Color.FromArgb(210,215,236),false);
+    }
+  }
+
+  partial class Main {
+    readonly List<CardBadge> badges=new List<CardBadge>();
+    readonly Timer badgeTimer=new Timer{Interval=180};
+    Rectangle capturedArea;
+    int captureFrame,shownFrame;
+    DateTime badgeExpiry;
+    bool ocrBusy;
+    string ocrLanguages="";
+    bool ShowingBadges {get{return badgeTimer.Enabled;}}
+    void ClearBadges(){
+      badgeTimer.Stop();
+      foreach(var badge in badges)badge.Hide();
+    }
+    void CheckBadgeFocus(){
+      Rectangle area;
+      if(DateTime.UtcNow>=badgeExpiry||Win.Scene(out area)!="game"||area!=capturedArea)
+        ClearBadges();
+    }
+    void PresentCards(string json){
+      if(json.Length>8500||suppressed||options.cards=="panel")return;
+      try{
+        var packet=Program.Json.Deserialize<CardPacket>(json);
+        Rectangle area;
+        if(packet==null||packet.frame!=captureFrame||packet.frame<shownFrame||packet.cards==null||
+          packet.cards.Length<2||packet.cards.Length>4||Win.Scene(out area)!="game"||area!=capturedArea)return;
+        var bounds=packet.cards.Select(c=>c.Position(area)).ToArray();
+        if(bounds.Any(p=>p.IsEmpty))return;
+        for(int i=1;i<bounds.Length;i++)if(bounds[i].Left<bounds[i-1].Right)return;
+        shownFrame=packet.frame;
+        while(badges.Count<packet.cards.Length)badges.Add(new CardBadge());
+        for(int i=0;i<badges.Count;i++){
+          if(i>=bounds.Length)badges[i].Hide();
+          else badges[i].Present(packet.cards[i],packet.version,bounds[i],options.opacity);
+        }
+        noCards=0;
+        badgeExpiry=DateTime.UtcNow.AddSeconds(options.detect?4:9);
+        badgeTimer.Start();
+        if(debugMode)Program.Log("Card labels "+packet.cards.Length+" / "+area.Width+"x"+area.Height);
+      }catch(Exception ex){ClearBadges();if(debugMode)Program.Log("Card labels: "+ex.Message);}
+    }
+    async void RecognizeTitles(string json,Surface from){
+      if(json.Length>180000)return;
+      TitleRequest req;
+      try{req=Program.Json.Deserialize<TitleRequest>(json);}catch{return;}
+      if(req==null)return;
+      string[][] result=new string[0][];
+      if(!ocrBusy&&options.ocr){
+        ocrBusy=true;
+        try{result=await Task.Run(()=>CardOcr.Read(req.crops));}
+        catch(Exception ex){if(debugMode)Program.Log("OCR: "+ex.GetType().Name);}
+        finally{ocrBusy=false;}
+      }
+      if(!IsDisposed&&!from.IsDisposed)from.Send(new{type="ocr",token=req.token,readings=result});
+    }
+  }
+}

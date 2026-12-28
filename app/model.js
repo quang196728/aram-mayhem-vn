@@ -207,7 +207,7 @@ globalThis.MayhemModel = function createModel(data) {
     return n && hero.games ? n * 100 / hero.games : null;
   }
   function compare(hero, ids) {
-    const seen = [...new Set(ids.filter(id=>augments[id]))].slice(0,3);
+    const seen = [...new Set(ids.filter(id=>augments[id]))].slice(0,4);
     const rows=seen.map(id=>({...stats(hero,id),verdict:'unknown'}));
     const candidates=rows.filter(row=>row.score!=null);
     const most=Math.max(0,...candidates.map(row=>row.allCount));

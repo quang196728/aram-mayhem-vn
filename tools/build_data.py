@@ -38,7 +38,7 @@ def augments():
         rarity = info["rarity"][1:].lower()
         if raw.get(key, {}).get("rarity", rarity) != rarity:
             raise ValueError(f"Cần kiểm tra độ hiếm {vi}.")
-        catalog[key] = dict(name=vi, en=match.get("name", {}).get("en", vi),
+        catalog[key] = dict(name=vi, zh=raw.get(key, {}).get("name", ""), en=match.get("name", {}).get("en", vi),
                             rarity=rarity, tags=[TAGS[t] for t in info["augmentDisplayTags"]],
                             pick=match.get("pickRate"), change=match.get("pickRateChange"),
                             description=describe(definitions[key], mode, strings))
@@ -96,7 +96,7 @@ def band_shrink(overall, band):
 
 
 def fingerprint(meta, index, version):
-    return dict(schema=2, release=index["releaseId"], sequence=meta["seq"], version=version,
+    return dict(schema=3, release=index["releaseId"], sequence=meta["seq"], version=version,
                 stats=hashlib.sha256(json.dumps(meta, sort_keys=True).encode()).hexdigest(),
                 recommends=hashlib.sha256((CACHE / "hero_bundled.json").read_bytes()).hexdigest())
 

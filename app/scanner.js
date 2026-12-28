@@ -6,6 +6,7 @@ globalThis.MayhemScanner = (() => {
   function canvas(w,h) {
     const key=w+'x'+h;
     if(!ctxPool[key]) {
+      if(Object.keys(ctxPool).length>=10)delete ctxPool[Object.keys(ctxPool)[0]];
       const box=document.createElement('canvas');
       box.width=w;box.height=h;
       ctxPool[key]=box.getContext('2d',{willReadFrequently:true});
@@ -91,7 +92,7 @@ globalThis.MayhemScanner = (() => {
     if(typeof source==='string'&&source.startsWith('data:image/'))return loadImage(source);
     return source;
   }
-  // Locate long, bright top edges on a dark background. Keep only aligned triples.
+  // Locate long, bright top edges on a dark background. Accept groups of three or four aligned cards.
   function locate(pic, fallback=true) {
     const w=1000, ratio=pic.width/w, h=Math.round(pic.height/ratio);
     if(h>1600||h<130)return [];
@@ -125,27 +126,75 @@ globalThis.MayhemScanner = (() => {
     }
     const guesses=[];
     for(const first of buckets){
-      if(guesses.some(row=>row.n===first.n&&Math.abs(row.y/ratio-.319*first.d-first.y)<first.d*.4&&Math.abs(row.step/ratio-first.d)<10))continue;
-      const run=buckets.filter(row=>row.n===first.n&&Math.abs(row.y-first.y)<first.d*.07&&Math.abs(row.d-first.d)<8);
+      if(guesses.some(row=>row.n===first.n&&Math.abs(row.y/ratio-.319*first.d-first.y)<first.d*.4&&
+        Math.abs(row.x/ratio-first.x)<first.d*.25&&Math.abs(row.step/ratio-first.d)<10))continue;
+      const run=buckets.filter(row=>row.n===first.n&&Math.abs(row.x-first.x)<first.d*.25&&Math.abs(row.y-first.y)<first.d*.07&&Math.abs(row.d-first.d)<8);
       if(run.length<2)continue;
       const x=run.reduce((t,r)=>t+r.x,0)/run.length;
       const d=run.reduce((t,r)=>t+r.d,0)/run.length;
       guesses.push({x:x*ratio,y:(first.y+.319*d)*ratio,step:d*ratio,n:first.n});
     }
     // Fallback for the default, uncropped in-game layout and tight crops.
-    if(fallback&&h<=680&&h>=410){
+    if(fallback&&h<=680&&h>=310){
       guesses.push({x:pic.width*.504,y:pic.height*.286,step:pic.height*.3415,n:3});
       guesses.push({x:pic.width*.504,y:pic.height*.235,step:pic.width*.336,n:3});
+      if(h<440)guesses.push({x:pic.width*.5,y:pic.height*.235,step:pic.width*.25,n:4});
     }
     return guesses.sort((a,b)=>b.n-a.n).slice(0,6);
   }
-  async function recognize(source,hero=null,auto=false){
+  // Only ambiguous titles are sent to the native OCR engine, never the whole frame.
+  function titleCrop(pic,cx,cy,step){
+    const w=512,h=64,ctx=canvas(w,h);
+    ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
+    ctx.drawImage(pic,cx-.398*step,cy+.306*step,.796*step,.10*step,0,0,w,h);
+    const pixels=ctx.getImageData(0,0,w,h).data;
+    const gray=new Uint8Array(w*h);
+    for(let i=0;i<gray.length;i++){
+      const j=i*4,level=(pixels[j]+2*pixels[j+1]+pixels[j+2])/4;
+      gray[i]=Math.max(0,Math.min(255,(200-level)*1.85));
+    }
+    return btoa(String.fromCharCode(...gray));
+  }
+  function foldName(text) {
+    return String(text??'').normalize('NFD').toLowerCase().replaceAll('đ','d')
+      .replace(/[^a-z0-9\u3400-\u9fff]/g,'');
+  }
+  function distance(a,b){
+    let prev=Array.from({length:b.length+1},(_,i)=>i);
+    for(let i=1;i<=a.length;i++){
+      const next=[i];
+      for(let j=1;j<=b.length;j++)
+        next[j]=Math.min(prev[j]+1,next[j-1]+1,prev[j-1]+Number(a[i-1]!==b[j-1]));
+      prev=next;
+    }
+    return prev[b.length];
+  }
+  function titleChoice(ties,readings) {
+    const words=readings.map(foldName).filter(x=>x.length>=2&&x.length<70);
+    const scores=ties.map(id=>{
+      const a=ARAM.augments[id];
+      let best=0;
+      for(const alias of [a.name,a.en,a.zh].map(foldName).filter(Boolean))for(const word of words){
+        const n=Math.max(alias.length,word.length);
+        if(alias===word)best=1;
+        else if(n>=6)best=Math.max(best,1-distance(alias,word)/n);
+      }
+      return {id,best};
+    }).sort((a,b)=>b.best-a.best);
+    return scores.length&&scores[0].best>=.78&&scores[0].best-(scores[1]?.best||0)>=.12?scores[0].id:null;
+  }
+  const layouts=new Map();
+  async function recognize(source,hero=null,auto=false,readTitles=null){
     const pic=await image(source);
     try {
-      const guesses=locate(pic,!auto);
+      const guesses=locate(pic,!auto), key=pic.width+'x'+pic.height;
+      // A cached origin only speeds up matching when the bright borders are still present.
+      const prev=layouts.get(key);
+      if(auto&&prev)guesses.sort((a,b)=>b.n-a.n||
+        Math.hypot(a.x-prev.x,a.y-prev.y)-Math.hypot(b.x-prev.x,b.y-prev.y));
       if(!guesses.length)return [];
       const templates=await bank('augments');
-      let best=[],quality=0;
+      let best=[],quality=0,layout;
       for(const {x,y,step,n=3} of guesses){
         const slots=n===4?[-1.5,-.5,.5,1.5]:[0,-1,1];
         const list=[];
@@ -155,16 +204,38 @@ globalThis.MayhemScanner = (() => {
           const score=matches[0][1];
           const ties=matches.filter(m=>m[1]>=score-.006).map(m=>m[0]);
           ties.sort((a,b)=>(hero?.augStats[b]?.games||0)-(hero?.augStats[a]?.games||0));
-          list.push({k,id:ties[0],score,ties});
+          list.push({k,id:ties[0],score,ties,cx:x+step*k,cy:y,step});
         }
         const q=list.reduce((t,a)=>t+a.score,0);
-        if(q>quality){best=list;quality=q;}
+        if(q>quality){best=list;quality=q;layout={x,y,step,n};}
         if(list.length===n&&q>n*.88)break;
       }
       if(best.length<2||quality/best.length<.72)return [];
       const cards=best.sort((a,b)=>a.k-b.k);
-      const result=[...new Set(cards.map(row=>row.id))];
-      result.alternatives=Object.fromEntries(cards.filter(r=>r.ties.length>1).map(r=>[r.id,r.ties]));
+      if(auto&&cards.length===layout.n){
+        layouts.delete(key);layouts.set(key,layout);
+        if(layouts.size>2)layouts.delete(layouts.keys().next().value);
+      }
+      const ambiguous=cards.filter(r=>r.ties.length>1);
+      if(readTitles&&ambiguous.length){
+        const titles=await readTitles(ambiguous.map(r=>titleCrop(pic,r.cx,r.cy,r.step)));
+        ambiguous.forEach((r,i)=>{
+          const chosen=titleChoice(r.ties,titles[i]||[]);
+          if(chosen){r.id=chosen;r.confirmed=true;}
+        });
+      }
+      // Repeated identical unconfirmed icons can belong to a stat-shard screen.
+      if(auto&&cards.every(r=>!r.confirmed&&r.id===cards[0].id))return [];
+      const used=new Set();
+      for(const r of cards){
+        if(used.has(r.id)&&!r.confirmed)r.id=r.ties.find(id=>!used.has(id))??r.id;
+        used.add(r.id);
+      }
+      const result=[...used];
+      result.total=layout.n;
+      result.slots=cards.map(r=>({id:r.id,x:r.cx/pic.width,y:r.cy/pic.height,step:r.step/pic.width,
+        uncertain:r.ties.length>1&&!r.confirmed,ocr:!!r.confirmed}));
+      result.alternatives=Object.fromEntries(ambiguous.map(r=>[r.id,r.ties]));
       return result;
     } finally {pic.close?.();}
   }
@@ -198,5 +269,5 @@ globalThis.MayhemScanner = (() => {
       return best;
     }finally{pic.close?.();}
   }
-  return {recognize,champions,makeBank,locate};
+  return {recognize,champions,makeBank,locate,titleChoice};
 })();

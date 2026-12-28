@@ -1,5 +1,13 @@
 # Lịch sử phát hành
 
+## 2.1.0
+
+- Thêm nhãn nhấp xuyên trên từng thẻ lõi trong cửa sổ LoL. Chọn **Gọn trong trận**, **Nhãn và bảng** hoặc **Chỉ bảng**. Nhãn ẩn khi rời game.
+- So sánh được cả bốn thẻ từ lúc nhận diện đến khi tính gợi ý. Có thể **Thêm lõi thứ tư** khi nhập tay.
+- Đối chiếu tên các lõi dùng chung biểu tượng bằng Windows OCR cục bộ. Nếu không phân biệt chắc chắn, bảng cho phép chọn lại tên.
+- Đổi phím tắt trong Cài đặt. Tổ hợp mặc định là Alt + F8, Alt + F9 và Alt + F10.
+- Giữ cách xếp tướng ghế chờ theo bậc và thứ hạng của v2.0.1. Sửa trường hợp hai cửa sổ cùng gửi yêu cầu đặt phép bổ trợ.
+
 ## 2.0.1
 
 - Gợi ý tướng ở ghế chờ (bench) giờ **chỉ xếp theo bậc (`S/A/B/C/D`) và thứ hạng/tỉ lệ thắng**, bỏ cảnh báo thiếu vai trò và điểm cộng theo vai trò vì trong ARAM Hỗn Loạn mỗi tướng có thể lên nhiều lối chơi khác nhau.

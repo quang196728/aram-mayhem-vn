@@ -87,7 +87,7 @@ test('Khi so sánh, giữ thứ tự, xử lý đồng hạng và giảm ảnh h
     1333:{games:2000,wins:1000,win:.5},1007:{games:1200,wins:600,win:.5}}};
   const cards=m.compare(h,['1034','1080','1080','1333','1007']);
   assert.deepEqual(cards.map(c=>[c.id,c.position,c.total,c.verdict]),
-    [['1034',1,4,'reroll'],['1080',2,4,'best'],['1333',2,4,'ok']]);
+    [['1034',1,4,'reroll'],['1080',2,4,'best'],['1333',2,4,'ok'],['1007',2,4,'ok']]);
   assert.equal(cards[0].score,.17);
   assert.equal(m.stats(h,'1034').verdict,undefined);
   assert.equal(m.searchAugments('','silver',h)[0],'1080');

@@ -53,7 +53,7 @@ let band=Object.hasOwn(bands,read('band','all'))?read('band','all'):'all';
 let heroId=validHero(read('champion','157')), heroes=M.views[band], hero=heroes[heroId];
 let favorites=read('favorites',[]).filter(id=>heroes[id]);
 let recent=read('recent',[]).filter(id=>heroes[id]);
-let selected=read('compare',[]).filter(id=>A[id]).slice(0,3);
+let selected=read('compare',[]).filter(id=>A[id]).slice(0,4);
 let held=read('held',[]).filter(id=>A[id]).slice(0,4);
 let flashSlot=read('flash','F')==='D'?'D':'F';
 let route='home', popup='', prevDialog=null, noticeTimer, popupWindow, scanBusy=false;
@@ -63,10 +63,13 @@ let libSort=Object.hasOwn(libOrders,read('libSort','win'))?read('libSort','win')
 let libMin=Number(read('libMin',0))||0, libPos=!!read('libPos',false);
 let dialogRarity='', dialogRole='', expanded={}, compareQuery='', miniTab=Object.hasOwn(ranks,read('miniTab','prismatic'))?read('miniTab','prismatic'):'prismatic';
 let update={kind:'idle', checked:read('checked',''), interval:read('interval','3'), overlay:false, locked:false, keys:true, badKeys:[],
-  lcuEnabled:true, lcuConnected:false, liveConnected:false, autoHide:true, minimizeToTray:false, overlaySize:'md', overlayCorner:'tr',
+  shortcuts:[8,9,10],lcuEnabled:true, lcuConnected:false, liveConnected:false, autoHide:true, minimizeToTray:false, overlaySize:'md', overlayCorner:'tr',
   autoSpells:false, flashSlot:'F', debug:false, phase:'', gameTime:0, gameMode:''};
 let quickHint='', alternatives={}, lastRecognition='', lastSeen=0, lobby=null, liveData=null, lastLiveTick=0, lastAutoSpellHero='';
 let liveTimer=null;
+const hotkey=i=>'Alt + F'+update.shortcuts[i];
+const keyHints=()=>hotkey(0)+' ẩn · '+hotkey(1)+' quét · '+hotkey(2)+' nhấp xuyên';
+const keyChoices=Object.fromEntries([5,6,7,8,9,10,11].map(key=>[key,'Alt + F'+key]));
 const nth=(row)=> `<span class="ordinal ${row.rank<=3?'top'+row.rank:''}">#${row.rank}</span>`;
 const fav=(id)=>`<button class="ib fav ${favorites.includes(id)?'saved':''}" aria-label="${favorites.includes(id)?'Bỏ yêu thích':'Yêu thích'} ${esc(heroes[id].name)}" aria-pressed="${favorites.includes(id)}" data-act="favorite" data-id="${id}">${icon('Star',20)}</button>`;
 
@@ -122,7 +125,7 @@ function head() {
     <div class="controls">
       ${phasePill()}
       <button class="patch" data-act="settings" aria-label="Bản ${D.patch} và cập nhật"><i></i>Bản ${D.patch}</button>
-      <button class="btn float-btn ${update.overlay?'on':''}" data-act="float" title="${native?'Alt + F8':'Mở cửa sổ nhỏ'}">${icon('PictureInPicture2',18)}<span>${update.overlay?'Ẩn lớp phủ':'Lớp phủ'}</span></button>
+      <button class="btn float-btn ${update.overlay?'on':''}" data-act="float" title="${native?hotkey(0):'Mở cửa sổ nhỏ'}">${icon('PictureInPicture2',18)}<span>${update.overlay?'Ẩn lớp phủ':'Lớp phủ'}</span></button>
       <button class="ib" data-act="settings" aria-label="Cài đặt và nguồn dữ liệu">${icon('Settings',21)}</button>
     </div></div>`;
 }
@@ -236,7 +239,7 @@ function home() {
       <section class="aug-zone">
         <div class="section-h">${title('Layers3','Lõi nâng cấp')}<button class="ib hint" data-act="rates" aria-label="Ý nghĩa tỉ lệ lõi">${icon('Info',16)}</button>
           <div class="actions">${select('order',orders,order,'Sắp xếp lõi')}${search('quick','Tìm lõi...',homeQuery)}
-          <button class="btn compare" data-act="compare">${icon('Scale',18)}So sánh 3 lõi</button></div>
+          <button class="btn compare" data-act="compare">${icon('Scale',18)}So sánh lõi</button></div>
         </div>
         <div id="columns" class="columns">${columns()}</div>
         <p class="info-line">${icon('Info',14)}Chênh lệch ${order==='score'?'đã hiệu chỉnh ':''}so với tỉ lệ thắng của ${esc(hero.name)} tính bằng điểm phần trăm (pp). Mẫu dưới 3.000 trận xếp sau.</p>
@@ -287,7 +290,7 @@ function library(){
       ${select('tag',{'':'Mọi hiệu ứng',...Object.fromEntries(tags.map(t=>[t,t]))},tag,'Hiệu ứng')}
       ${select('l-min',{'0':'Mọi mẫu','3000':'≥ 3.000 trận'},String(libMin),'Cỡ mẫu')}
       ${libraryScope==='hero'?select('l-pos',{'0':'Mọi Δ','1':'Chỉ +pp > 0'},libPos?'1':'0','Chênh lệch'):''}
-      <button data-act="compare" class="btn compare">${icon('Scale')}So sánh 3 lõi</button>
+      <button data-act="compare" class="btn compare">${icon('Scale')}So sánh lõi</button>
     </div><div id="library" class="library">${libraryRows()}</div>`;
 }
 function libraryRows() {
@@ -330,10 +333,10 @@ function overlay() {
     ${heldStrip()}
     <div class="mini-items">${hero.core[0].items.map(id=>item(id,true)).join('')} ${item(hero.boots[0].item,true)}<i></i>${spellOrder(hero.sums[0]).map(k=>img('spells',k,'mini-sum')).join('')}<i></i>${hero.orders[0].max.map(k=>`<b>${k}</b>`).join(icon('ChevronRight',12,'arrow'))}</div>
     ${info?.suggested?.length?`<div class="mini-counter">${info.suggested.map(s=>`<span title="${esc(s.reason)}">${item(s.id,true)}<small>${esc(s.reason)}</small></span>`).join('')}</div>`:''}
-    <div class="mini-tools"><button class="btn compare" data-act="compare">${icon('Scale',17)}So sánh 3 lõi</button>${select('order',orders,order,'Sắp xếp lõi')}<button class="btn" data-act="upload" title="Chọn ảnh chụp thẻ">${icon('ScanLine',16)}</button></div>
+    <div class="mini-tools"><button class="btn compare" data-act="compare">${icon('Scale',17)}So sánh lõi</button>${select('order',orders,order,'Sắp xếp lõi')}<button class="btn" data-act="upload" title="Chọn ảnh chụp thẻ">${icon('ScanLine',16)}</button></div>
     <div class="tabs mini-tabs">${Object.entries(ranks).map(([id,name])=>`<button data-act="tier" data-id="${id}" class="${id===miniTab?'active ':''}${id}">${name}</button>`).join('')}</div>
     <div class="mini-list">${M.searchAugments('',miniTab,hero,'',order).filter(id=>hero.augStats[id]).map(id=>augRow(id)).join('')}</div>
-    <div class="mini-footer">${native?'Alt + F8 ẩn · Alt + F9 quét · Alt + F10 khóa chuột':'Tỉ lệ thắng · '+(order==='score'?'Δ hiệu chỉnh (pp)':'Chênh lệch so với tướng (pp)')}</div>`;
+    <div class="mini-footer">${native?keyHints():'Tỉ lệ thắng · '+(order==='score'?'Δ hiệu chỉnh (pp)':'Chênh lệch so với tướng (pp)')}</div>`;
 }
 function render(){
   hideTip(); document.body.classList.toggle('mini',mini);
@@ -451,14 +454,18 @@ function augDetails(id){
 }
 
 function saveSelections(ids) {
-  selected=[...new Set(ids)].filter(k=>A[k]).slice(0,3); save('compare',selected);
+  selected=[...new Set(ids)].filter(k=>A[k]).slice(0,4); save('compare',selected);
   if($('#columns')) $('#columns').innerHTML=columns();
+}
+function adviceFor(result) {
+  const best=result.find(r=>r.verdict==='best');
+  const weak=result.length>=3&&result.every(r=>r.score!=null&&r.score<-.5);
+  const verdicts={best:weak?'Tốt nhất nhóm':best?.allCount<1000?'Tham khảo':'Ưu tiên',ok:'Có thể chọn',reroll:'Nên đổi',unknown:'Thiếu dữ liệu'};
+  return {best,weak,verdicts};
 }
 function comparison() {
   const result=M.compare(hero,selected);
-  const best=result.find(r=>r.verdict==='best');
-  const weak=result.length===3&&result.every(r=>r.score!=null&&r.score<-.5);
-  const verdicts={best:weak?'Tốt nhất nhóm':best?.allCount<1000?'Tham khảo':'Ưu tiên',ok:'Có thể chọn',reroll:'Nên đổi',unknown:'Thiếu dữ liệu'};
+  const {best,weak,verdicts}=adviceFor(result);
   const cards=result.map(r=>{
     const {id,rate,position,count,score,verdict}=r;
     const a=A[id], matches=M.searchCombos('',heroId).filter(c=>c.ids.includes(id));
@@ -479,16 +486,17 @@ function comparison() {
     </article>`;
   });
   while(cards.length<3) cards.push(`<button class="slot" data-act="focus-query">${icon('Plus',22)}Thêm lõi ${cards.length+1}</button>`);
-  const advice=weak?'Cả ba đều dưới mức trung bình. Có thể đổi cả ba.':best&&best.allCount<1000?'Các lõi có ít mẫu. Chỉ nên tham khảo.':'';
+  const advice=weak?'Tất cả đều dưới mức trung bình. Có thể đổi lượt này.':best&&best.allCount<1000?'Các lõi có ít mẫu. Chỉ nên tham khảo.':'';
   show('compare','So sánh lõi · '+esc(hero.name),`<div class="scan-line">
     <button class="btn" data-act="upload">${icon('ImagePlus',16)}Nhập ảnh</button>
-    ${native&&!mini?`<kbd>Alt + F9</kbd>`:''}
+    ${native&&!mini?`<kbd>${hotkey(1)}</kbd>`:''}
     <span class="baseline">${bands[band]} · <b>${pct(hero.win)} thắng</b></span>
     <button class="text-btn" data-act="clear">${icon('RotateCcw',15)}Đặt lại</button></div>
-    ${quickHint||!selected.length?`<p class="muted">${esc(quickHint||'Chọn tối đa ba lõi hoặc dán ảnh bằng Ctrl + V.')}</p>`:''}
+    ${quickHint||!selected.length?`<p class="muted">${esc(quickHint||'Chọn tối đa bốn lõi hoặc dán ảnh bằng Ctrl + V.')}</p>`:''}
     ${advice?`<p class="sample-warning">${advice}</p>`:''}
-    <div class="picks">${cards.join('')}</div>
-    ${selected.length<3?`<div class="filters small-filters">${search('compare-query','Tìm lõi tiếng Việt hoặc Anh...',compareQuery,!mini)}
+    <div class="picks ${selected.length===4?'four':''}">${cards.join('')}</div>
+    ${selected.length===3&&!fourth?`<button class="text-btn add-fourth" data-act="fourth">${icon('Plus',14)} Thêm lõi thứ tư</button>`:''}
+    ${selected.length<3||(selected.length===3&&fourth)?`<div class="filters small-filters">${search('compare-query','Tìm lõi tiếng Việt hoặc Anh...',compareQuery,!mini)}
       ${select('compare-rarity',{'':'Mọi bậc',...ranks},dialogRarity,'Bậc lõi')}</div><div class="choose-grid" id="compare-list">${compareList()}</div>`:
       mini?'':`<p class="muted">Mỗi lõi được xếp hạng trong cùng bậc của ${esc(hero.name)}. Gợi ý dựa trên chênh lệch đã hiệu chỉnh theo cỡ mẫu.</p>`}`,true);
 }
@@ -523,17 +531,21 @@ function preferences() {
       <p class="muted">${update.liveConnected?'Đang đọc trận đấu trực tiếp (127.0.0.1:2999).':update.lcuConnected?'Đã kết nối League Client · '+esc(update.phase||'Sẵn sàng'):'Chưa phát hiện League Client. Vẫn có thể tra cứu hoặc quét ảnh.'}</p>
       <div class="setting"><b>Tự nhập phép bổ trợ</b>${select('auto-spells',{'0':'Tắt','1':'Bật'},update.autoSpells?'1':'0','Tự nhập phép')}</div>
       <div class="setting"><b>Tự nhận diện thẻ lõi</b>${select('auto',{'0':'Tắt','1':'Bật'},update.detect?'1':'0','Tự nhận diện')}</div>
+      <div class="setting"><b>Số liệu trên thẻ</b>${select('cards',{smart:'Gọn trong trận',both:'Nhãn và bảng',panel:'Chỉ bảng'},update.cards||'smart','Số liệu trên thẻ')}</div>
+      <p class="muted">Chế độ gọn tự hiện nhãn ngay dưới biểu tượng từng lõi. Quét thủ công để mở thêm bảng so sánh. Nhãn luôn cho phép nhấp xuyên và ẩn khi rời game.</p>
+      <div class="setting"><b>Đọc tên lõi trùng biểu tượng</b>${select('ocr',{'1':'Bật','0':'Tắt'},update.ocr===false?'0':'1','OCR trên máy')}</div>
+      <p class="muted">${update.ocrLanguages?'Windows OCR · '+esc(update.ocrLanguages)+'. Chỉ đọc vùng tên khi có nhiều lõi cùng biểu tượng.':'Máy chưa có bộ nhận dạng phù hợp. Bạn có thể chọn lại tên thủ công.'}</p>
       <div class="setting"><b>Tự ẩn khi Alt+Tab</b>${select('auto-hide',{'1':'Bật','0':'Tắt'},update.autoHide?'1':'0','Tự ẩn khi mất focus')}</div>
       <div class="setting"><b>Thu gọn xuống khay khi đóng</b>${select('tray',{'0':'Tắt','1':'Bật'},update.minimizeToTray?'1':'0','Thu gọn khay hệ thống')}</div>
       <div class="setting"><b>Kích thước lớp phủ</b>${select('ov-size',{sm:'Gọn (340×500)',md:'Vừa (390×625)',lg:'Lớn (440×720)'},update.overlaySize||'md','Kích thước lớp phủ')}</div>
       <div class="setting"><b>Vị trí lớp phủ</b>${select('ov-corner',{tr:'Góc trên phải',tl:'Góc trên trái',br:'Góc dưới phải',free:'Tự do'},update.overlayCorner||'tr','Vị trí lớp phủ')}</div>
       <div class="setting"><b>Độ đậm lớp phủ</b>${select('opacity',{'100':'100%','95':'95%','85':'85%','75':'75%','65':'65%'},String(update.opacity||95),'Độ đậm')}</div>
-      <div class="setting">Bật/ẩn lớp phủ <kbd>Alt + F8</kbd></div>
-      <div class="setting">Quét màn hình <kbd>Alt + F9</kbd></div>
-      <div class="setting">Khóa/mở nhấp xuyên <kbd>Alt + F10</kbd></div>
+      <h3>Phím tắt</h3>
+      ${['Bật hoặc ẩn lớp phủ','Quét màn hình','Bật hoặc tắt nhấp xuyên'].map((label,i)=>
+        `<div class="setting">${label}${select('hk-'+i,keyChoices,String(update.shortcuts[i]),label)}</div>`).join('')}
       <div class="setting"><b>Bộ trang bị LoL</b><button class="btn" data-act="export-items">${icon('Download',15)}Xuất Item Set (${esc(hero.name)})</button></div>
       <p class="muted">Chỉ dùng LCU API, Live Client Data API (127.0.0.1:2999) và chụp màn hình. Không inject hay đọc bộ nhớ game. Đặt LoL ở chế độ Không viền hoặc Cửa sổ.</p>
-      ${update.badKeys?.length?`<p class="alert">Phím tắt bị trùng: ${esc(update.badKeys.join(', '))}. Hãy tắt phần mềm chiếm phím rồi mở lại.</p>`:!update.keys?'<p class="alert">Có phím tắt đang được ứng dụng khác dùng. Hãy kiểm tra phím tắt rồi mở lại.</p>':''}
+      ${update.badKeys?.length?`<p class="alert">Phím tắt bị trùng: ${esc(update.badKeys.join(', '))}. Chọn một tổ hợp khác trong phần Phím tắt.</p>`:!update.keys?'<p class="alert">Có phím tắt đang được ứng dụng khác dùng. Hãy kiểm tra phím tắt rồi mở lại.</p>':''}
       ${update.debug?'<p class="muted">Chế độ gỡ lỗi đang bật (tìm thấy debug.txt).</p>':''}`:'<p class="muted">Mở ARAM-Mayhem-VN.exe để dùng lớp phủ luôn nổi, kết nối LCU/Live API, phím tắt toàn hệ thống và kiểm tra cập nhật tự động.</p>'}
     <h3>${update.version?'Ứng dụng v'+esc(update.version)+' · ':''}Bản ${D.patch}</h3>
     <p class="muted">Mẫu AramHex ngày ${date(D.sample)} · ARAM Mayhem ngày ${date(D.updated)}</p>
@@ -566,16 +578,55 @@ function hideTip(){ tip.hidden=true; if(tip.parentElement===modal)document.body.
 function goTo(p) {
   route=p; dismiss(); render(); window.scrollTo(0,0);
 }
-async function scanImage(source) {
+const pendingTitles=new Map();
+let titleToken=0, fourth=false;
+function readTitles(crops){
+  if(!native||update.ocr===false||!update.ocrLanguages)return Promise.resolve([]);
+  const token=++titleToken;
+  return new Promise(resolve=>{
+    const done=readings=>{clearTimeout(timer);pendingTitles.delete(token);resolve(readings);};
+    const timer=setTimeout(()=>done([]),1550);
+    pendingTitles.set(token,done);
+    send('titles:'+JSON.stringify({token,crops}));
+  });
+}
+function scanHint(ids){
+  const prefix=`Đọc được ${ids.length}/${ids.total} thẻ.`;
+  if(ids.slots.some(s=>s.uncertain))return prefix+' Trùng biểu tượng, hãy kiểm tra tên.';
+  return prefix+(ids.slots.some(s=>s.ocr)?' Đã đối chiếu tên bằng OCR.':' Hãy kiểm tra tên lõi.');
+}
+function sendLabels(ids,frame){
+  if(!mini||!native||!frame||update.cards==='panel'||ids.slots.length!==ids.length)return false;
+  const rows=M.compare(hero,ids),{verdicts}=adviceFor(rows);
+  const hasUnresolved=ids.slots.some(s=>s.uncertain);
+  const cards=rows.map((r,i)=>{
+    const {x,y,step,uncertain}=ids.slots[i];
+    const name=A[r.id].name;
+    const grade=M.augGrade(r);
+    const d=Number(r.delta?.toFixed(1));
+    const pp=Number.isFinite(d)?`${d>0?'+':''}${d.toFixed(1).replace('.',',')} pp`:'';
+    const stat=r.position?`#${r.position}/${r.total} · ${gamesLabel(r)}`:'Chưa có mẫu';
+    const warning=r.thin==='too_few'||r.allCount&&r.allCount<1000;
+    const tentative=hasUnresolved&&r.verdict!=='unknown';
+    return {x,y,step,verdict:uncertain?'check':tentative?'ok':r.verdict,
+      label:uncertain?'Kiểm tra tên lõi':`${grade?grade+'  ·  ':''}${tentative?'Tham khảo':verdicts[r.verdict]}${warning?' · Mẫu ít':''}`,
+      summary:uncertain?name:r.rate==null?'—':`${pct(r.rate).replace('&lt;','<')}   ${pp}`,
+      stats:uncertain?'Trùng biểu tượng':stat,items:r.id==='3081'&&!uncertain?hero.destiny.slice(0,3):[]};
+  });
+  send('labels:'+JSON.stringify({frame,version:D.version,cards}));
+  return true;
+}
+async function scanImage(source,frame=0) {
   if(scanBusy) return;
-  saveSelections([]);alternatives={};
+  saveSelections([]);alternatives={};fourth=false;
   scanBusy=true; quickHint='Đang nhận diện biểu tượng trên thiết bị…'; comparison();
   try {
-    const result=await MayhemScanner.recognize(source,hero);
-    if(!result.length) throw Error('Không nhận ra ba thẻ. Thử cắt sát cả ba thẻ hoặc nhập tên lõi.');
+    const result=await MayhemScanner.recognize(source,hero,false,readTitles);
+    if(!result.length) throw Error('Không nhận ra thẻ. Thử cắt sát cả nhóm thẻ hoặc nhập tên lõi.');
     alternatives=result.alternatives||{};
     saveSelections(result);
-    quickHint=Object.keys(alternatives).length?'Có lõi dùng chung biểu tượng. Hãy chọn đúng tên trong danh sách.':`Đọc được ${selected.length}/3 thẻ. Hãy kiểm tra tên lõi.`;
+    sendLabels(result,frame);
+    quickHint=scanHint(result);
   }catch(e) {
     quickHint=e.message?.startsWith('Không')?e.message:'Không đọc được ảnh. Hãy thử ảnh khác hoặc nhập tên lõi.';
   }finally{
@@ -624,12 +675,15 @@ function applyLivePayload(msg) {
   if(msg.phase&&msg.phase!==prevPhase&&(msg.phase==='ChampSelect'||msg.phase==='None'||msg.phase==='Lobby')){
     if(msg.phase!=='ChampSelect') lobby=null;
   }
-  if(msg.source==='lcu'&&msg.phase==='ChampSelect'&&mine&&update.autoSpells&&lastAutoSpellHero!==mine){
+  if(!mini&&msg.source==='lcu'&&msg.phase==='ChampSelect'&&mine&&update.autoSpells&&lastAutoSpellHero!==mine){
     lastAutoSpellHero=mine;
     const h=heroes[mine];
     if(h?.sums?.[0]) send('applySpells:'+spellOrder(h.sums[0]).join('+'));
   }
   if(msg.phase!=='ChampSelect') lastAutoSpellHero='';
+  if(prevPhase&&prevPhase!=='ChampSelect'&&msg.phase==='ChampSelect'&&held.length){
+    held=[];save('held',[]);
+  }
   if(mine&&mine!==heroId&&(!popup||popup==='compare')){
     switchHero(mine,true,false);
     return;
@@ -666,17 +720,21 @@ async function processScene(msg){
       }
       send('found');
     }else{
-      const ids=await MayhemScanner.recognize(msg.value,hero,true);
+      const ids=await MayhemScanner.recognize(msg.value,hero,true,readTitles);
       if(ids.length<2){send('miss');return;}
-      const code=ids.join('-');
+      const code=heroId+':'+band+':'+update.cards+':'+ids.join('-')+':'+ids.slots.map(s=>+s.uncertain).join('');
+      const labels=sendLabels(ids,msg.frame);
+      const compact=labels&&update.cards==='smart'&&!ids.slots.some(s=>s.uncertain)&&ids.length===ids.total;
       if(code!==lastRecognition||Date.now()-lastSeen>9000){
         if(popup&&popup!=='compare')return;
-        lobby=null;lastRecognition=code;
+        lobby=null;lastRecognition=code;fourth=false;
         alternatives=ids.alternatives||{};
-        quickHint=Object.keys(alternatives).length?'Trùng biểu tượng. Chọn đúng tên theo thẻ trong game.':'Hãy kiểm tra tên lõi trước khi chọn.';
-        saveSelections(ids);render();comparison();
+        quickHint=scanHint(ids);
+        saveSelections(ids);render();
+        if(!compact||popup==='compare')comparison();
       }
-      lastSeen=Date.now();send('found');
+      if(!compact&&popup!=='compare'&&!popup)comparison();
+      lastSeen=Date.now();send(compact?'cardsOnly':'found');
     }
   }catch{send('miss');}finally{scanBusy=false;}
 }
@@ -714,8 +772,9 @@ const actions={
   'export-items':exportItemSet,
   'swap-bench':id=>{if(native)send('swapBench:'+id);},
   restart:()=>send('restart'),
-  compare:()=>{compareQuery='';dialogRarity='';quickHint='';comparison();},
-  'compare-from':id=>{if(!selected.includes(id)) saveSelections([...selected.slice(0,2),id]);actions.compare();},
+  fourth:()=>{fourth=true;comparison();$('#compare-query')?.focus();},
+  compare:()=>{fourth=false;compareQuery='';dialogRarity='';quickHint='';comparison();},
+  'compare-from':id=>{if(!selected.includes(id)) saveSelections([...selected.slice(0,3),id]);actions.compare();},
   add:id=>{saveSelections([...selected,id]);compareQuery='';quickHint='';comparison();},
   remove:id=>{saveSelections(selected.filter(k=>k!==id));quickHint='';comparison();},
   clear:()=>{alternatives={};saveSelections([]);actions.compare();},
@@ -750,6 +809,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const v=e.target.value;
+  if(e.target.id.startsWith('hk-')){send('hotkey:'+e.target.id.slice(3)+':'+v);return;}
   if(e.target.id.startsWith('alias-')){
     const old=e.target.id.slice(6);
     if(selected.includes(v)){e.target.value=old;toast('Lõi này đã có trong danh sách.');return;}
@@ -759,6 +819,8 @@ document.addEventListener('change',e=>{
     case 'auto':send('auto:'+v);break;
     case 'lcu':send('lcu:'+v);break;
     case 'auto-spells':send('autoSpells:'+v);break;
+    case 'cards':send('cards:'+v);break;
+    case 'ocr':send('ocr:'+v);break;
     case 'auto-hide':send('autoHide:'+v);break;
     case 'tray':send('tray:'+v);break;
     case 'ov-size':send('size:'+v);break;
@@ -829,14 +891,15 @@ native?.addEventListener('message',e=>{
     }
     if(mini&&msg.locked!==undefined){
       document.body.classList.toggle('locked',msg.locked);
-      if($('.mini-footer'))$('.mini-footer').textContent=msg.locked?'Đang nhấp xuyên · Alt + F10 để thao tác':'Alt + F8 ẩn · Alt + F9 quét · Alt + F10 nhấp xuyên';
+      if($('.mini-footer'))$('.mini-footer').textContent=msg.locked?'Đang nhấp xuyên · '+hotkey(2)+' để thao tác':keyHints();
     }
   }
+  if(msg.type==='ocr')pendingTitles.get(msg.token)?.(msg.readings||[]);
   if(msg.type==='live') applyLivePayload(msg);
   if(msg.type==='actionResult') toast(msg.text);
   if(msg.type==='capture') {
     if(msg.scene==='lobby'||msg.automatic) processScene(msg);
-    else {lobby=null;scanImage(msg.value);}
+    else {lobby=null;scanImage(msg.value,msg.frame);}
   }
   if(msg.type==='reset'){lastRecognition='';lobby=null;if(popup==='compare')dismiss();render();}
   if(msg.type==='toast')toast(msg.text);
