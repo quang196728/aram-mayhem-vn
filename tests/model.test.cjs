@@ -167,3 +167,15 @@ test('Xếp bậc các lõi kỹ năng riêng theo tướng và nhóm người c
     }
   }
 });
+
+test('Đề xuất phần còn thiếu, không trừ hai lần cùng một món',()=>{
+  assert.equal(m.shopping(['3032'],['1042'],350).remaining,2750);
+  assert.deepEqual(m.shopping(['3032'],['1042'],350).buy,{id:'3144',cost:350,depth:1});
+  assert.equal(m.shopping(['3032'],['1042','1042'],100).buy.id,'3144');
+  assert.equal(m.shopping(['3032'],['1038','3144','1036'],750).buy.id,'3032');
+  assert.equal(m.shopping(['3032'],['3032'],0).next,null);
+  assert.equal(m.shopping(['3032'],[],null).buy,null);
+  assert.equal(m.synergy('157',['1018'],'1118'),'Đủ combo');
+  assert.equal(m.synergy('157',[],'1118'),'');
+  assert.equal(m.synergy('157',['1118'],'1118'),'');
+});

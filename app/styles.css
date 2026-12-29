@@ -725,3 +725,22 @@ p.sample-warning{margin-top:8px}
   #mini-lobby .pick-spot,#mini-lobby .pick-space{min-height:72px}
   #mini-lobby .bench .pick-spot,#mini-lobby .bench .pick-space{min-height:88px}
 }
+
+.gear-step.next-item{border-color:#51bcaa;background:#152b2d}
+.gear-step.bought{opacity:.67}
+.gear-step.bought small{color:#081a13;background:#70e6bf;border-radius:50%;padding:0 3px;font-size:12px}
+.next-buy,.special-build{display:flex;align-items:center;gap:6px;color:var(--green);border-radius:7px;background:#19312f;font-size:11px;margin-top:6px;padding:7px 8px}
+.special-build{background:#28243c;color:#d9caff}
+.short-build .gear-extra,.short-build .gear-response,.short-build .gear-stats{display:none}
+.short-build .gear-order{margin:8px 0}
+.short-build .gear-pair section:first-child{display:none}
+.short-build .gear-pair{grid-template-columns:1fr 1fr}
+.gear-head button{padding-inline:7px}
+#recent-choice:empty{display:none}
+.recent-choice{font-size:10px;color:var(--sub);position:relative;margin:2px 0 7px;background:#1b1c2c;border-radius:8px;padding:5px 8px}
+.recent-choice>button{position:absolute;top:3px;right:6px;padding:1px}
+.recent-choice>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:4px}
+.recent-choice>div button{display:flex;gap:6px;align-items:center;background:#28283e;padding:3px;color:#dfddfb;border-radius:5px;min-width:0}
+.recent-choice>div button:hover{background:#423961;color:white}
+.recent-choice img{width:20px;height:20px}
+.recent-choice span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -1,5 +1,10 @@
 # Lịch sử phát hành
 
+## 2.6.0
+
+- Xác nhận lõi vừa chọn bằng một lần nhấn. Đánh dấu combo theo tướng và lõi đang cầm, giữ nguyên tier gốc.
+- Bộ đồ lưu riêng từng tướng. Thu gọn được bảng lên đồ, kiểm tra món đã mua và gợi ý món tiếp theo theo túi đồ và số vàng từ Live Client. Giá là ước tính theo công thức trang bị.
+
 ## 2.5.0
 
 - Nhãn gọn, chữ lớn hoặc đầy đủ. Giữ Shift để xem số trận và thứ hạng. Có chế độ viền tương phản cao.

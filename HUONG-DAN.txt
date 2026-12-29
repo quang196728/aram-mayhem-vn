@@ -1,4 +1,4 @@
-ARAM MAYHEM VN 2.5.0  |  Trợ lý ARAM Hỗn Loạn
+ARAM MAYHEM VN 2.6.0  |  Trợ lý ARAM Hỗn Loạn
 
 Giải nén toàn bộ rồi mở ARAM-Mayhem-VN.exe ở thư mục ngoài cùng.
 Dùng Windows 10/11 x64, .NET Framework 4.8 và Microsoft Edge WebView2 Runtime.
@@ -19,7 +19,7 @@ Esc          Đóng hộp thoại
 
 Các phím Alt có thể đổi trong Cài đặt → Phím tắt.
 Nếu muốn quét thủ công, khi thẻ xuất hiện hãy nhấn Alt + F9 để xem số liệu trên từng thẻ và mở bảng so sánh. Chế độ Gọn trong trận chỉ hiện nhãn. Dùng Alt + F9 để sửa tên khi cần. Có thể chọn Nhãn và bảng hoặc Chỉ bảng. Nhãn luôn cho phép nhấp xuyên.
-Trong trận, mở bảng bằng Alt + F8. Tab Lên đồ có thể chuyển bộ trang bị và xuất bộ đang xem. Tab Lõi → Q W E R hiển thị tên chiêu, bậc và tỉ lệ thắng theo tướng. Lõi chưa có dữ liệu riêng cho tướng ghi Thiếu mẫu.
+Trong trận, mở bảng bằng Alt + F8. Chọn tên ở mục Đã chọn lõi nào để ghi nhận lõi đang cầm. Công cụ không tự bấm thẻ. Khi có dữ liệu trận, bộ đồ sẽ đánh dấu món đã mua và ước tính thành phần mua được bằng vàng hiện có. Tab Lên đồ có thể chuyển bộ trang bị và xuất bộ đang xem. Tab Lõi → Q W E R hiển thị tên chiêu, bậc và tỉ lệ thắng theo tướng. Lõi chưa có dữ liệu riêng cho tướng ghi Thiếu mẫu.
 Ứng dụng đối chiếu biểu tượng mảnh chỉ số để loại gói chỉ số. Bộ đọc tên Việt và Anh chạy ngoại tuyến kể cả khi thiếu Windows OCR. Windows OCR hỗ trợ thêm nếu có. Các lõi đã rõ có thể hiện số liệu trước khi đọc xong tên của những lõi còn lại. Nếu chưa rõ tên, chọn lại trong bảng. Với bốn lõi, có thể nhập thủ công bằng nút Thêm lõi thứ tư.
 
 Ứng dụng tự kết nối LCU API (sảnh chọn tướng, ghế chờ, phép bổ trợ) và Live Client Data API (127.0.0.1:2999) để xem đội địch, đồ khắc chế và đếm ngược nhà lính. Không inject hay đọc bộ nhớ tiến trình game.

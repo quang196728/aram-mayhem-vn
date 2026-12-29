@@ -100,7 +100,7 @@ def band_shrink(overall, band):
 
 
 def fingerprint(meta, index, version):
-    return dict(schema=4, release=index["releaseId"], sequence=meta["seq"], version=version,
+    return dict(schema=5, release=index["releaseId"], sequence=meta["seq"], version=version,
                 stats=hashlib.sha256(json.dumps(meta, sort_keys=True).encode()).hexdigest(),
                 recommends=hashlib.sha256((CACHE / "hero_bundled.json").read_bytes()).hexdigest())
 
@@ -125,6 +125,7 @@ def build():
         match = re.search(r"<stats>(.*?)</stats>", info["description"], re.S)
         attrs = [plain(x) for x in match[1].split("<br>")] if match else []
         items[key] = dict(name=info["name"], cost=record["total"], stats=[v for v in attrs if v],
+                          parts=[str(k) for k in info.get("from", []) if str(k) in equipment],
                           summary=plain(info.get("plaintext", "")))
     hero_stats = read("heroes")
     hexdata = read("hero_bundled")

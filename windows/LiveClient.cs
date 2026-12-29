@@ -21,6 +21,9 @@ namespace AramVn {
     public string Phase = "";
     public string GameMode = "";
     public double GameTime;
+    public int? Gold;
+    public bool Dead;
+    public List<string> MyItems = new List<string>();
     public string Mine = "";
     public List<string> Team = new List<string>();
     public List<string> Bench = new List<string>();
@@ -203,6 +206,11 @@ namespace AramVn {
       var active = obj.ContainsKey("activePlayer") ? obj["activePlayer"] as Dictionary<string, object> : null;
       string activeRiotId = active != null && active.ContainsKey("riotId") && active["riotId"] != null ? active["riotId"].ToString() : "";
       string activeName = active != null && active.ContainsKey("summonerName") && active["summonerName"] != null ? active["summonerName"].ToString() : "";
+      if(active!=null&&active.ContainsKey("currentGold")&&active["currentGold"]!=null){
+        var gold=ToDouble(active["currentGold"]);
+        if(gold>=0&&gold<1000000)snap.Gold=(int)Math.Floor(gold);
+      }
+      object me=null;
       string myTeam = "";
       var players = obj.ContainsKey("allPlayers") ? obj["allPlayers"] as IList : null;
       if (players != null) {
@@ -214,6 +222,8 @@ namespace AramVn {
           bool isMe = (!string.IsNullOrEmpty(activeRiotId) && riotId == activeRiotId) ||
                       (!string.IsNullOrEmpty(activeName) && sName == activeName);
           if (isMe) {
+            me=p;
+            snap.Dead=p.ContainsKey("isDead")&&true.Equals(p["isDead"]);
             myTeam = p.ContainsKey("team") && p["team"] != null ? p["team"].ToString() : "";
             string champ = p.ContainsKey("rawChampionName") && p["rawChampionName"] != null ? p["rawChampionName"].ToString() : "";
             if (string.IsNullOrEmpty(champ) && p.ContainsKey("championName") && p["championName"] != null) champ = p["championName"].ToString();
@@ -238,6 +248,7 @@ namespace AramVn {
               }
             }
           }
+          if(object.ReferenceEquals(me,p))snap.MyItems=items;
           var row = new { raw = rawChamp, code = name, items = items };
           if (!string.IsNullOrEmpty(myTeam) && team == myTeam) snap.Allies.Add(row);
           else if (!string.IsNullOrEmpty(myTeam)) snap.Enemies.Add(row);

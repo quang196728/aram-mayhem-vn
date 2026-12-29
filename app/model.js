@@ -206,6 +206,42 @@ globalThis.MayhemModel = function createModel(data) {
     const n=hero.augStats[id]?.games;
     return n && hero.games ? n * 100 / hero.games : null;
   }
+  // Only report combinations listed for this champion. A separate signal
+  // keeps the recommendation independent of the published win statistics.
+  function synergy(heroId,held,id){
+    if(!held.length||held.includes(id)||held.length>=4)return '';
+    const matches=matchCombos(heroId,held).almost.filter(row=>row.missingId===id);
+    if(matches.some(r=>r.combo.tags.some(t=>t==='trap'||t==='bug')))return 'Cân nhắc combo';
+    return matches.length?'Đủ combo':'';
+  }
+  function shopping(core,inventory=[],gold=null){
+    const bag=inventory.map(String),owned=[];
+    function consume(id){
+      const i=bag.indexOf(id);
+      if(i<0)return false;
+      bag.splice(i,1);return true;
+    }
+    for(const id of core)owned.push(consume(id));
+    const next=core.find((id,i)=>!owned[i]);
+    if(!next)return {owned,next:null};
+    const choices=[];
+    // Spend each owned component only once, including duplicate recipe parts.
+    function price(id,depth){
+      const it=items[id];
+      if(!it||depth>8)return 0;
+      if(depth&&consume(id))return 0;
+      let cost=it.cost;
+      for(const part of it.parts||[]){
+        if(items[part])cost-=items[part].cost-price(part,depth+1);
+      }
+      cost=Math.max(0,cost);
+      if(cost>0&&Number.isFinite(gold)&&cost<=gold)choices.push({id,cost,depth});
+      return cost;
+    }
+    const remaining=price(next,0);
+    choices.sort((a,b)=>a.depth-b.depth||b.cost-a.cost);
+    return {owned,next,remaining,buy:choices[0]||null};
+  }
   function compare(hero, ids) {
     const seen = [...new Set(ids.filter(id=>augments[id]))].slice(0,4);
     const rows=seen.map(id=>({...stats(hero,id),verdict:'unknown'}));
@@ -223,5 +259,5 @@ globalThis.MayhemModel = function createModel(data) {
     }
     return rows;
   }
-  return {fold, views, stats, overall, grade, augGrade, heroByCode, orderSpells, analyzeTeam, analyzeEnemies, matchCombos, heroIDs, augIDs, searchHeroes, searchAugments, searchCombos, compare, prevalence};
+  return {fold, views, stats, overall, grade, augGrade, heroByCode, orderSpells, analyzeTeam, analyzeEnemies, matchCombos, synergy, shopping, heroIDs, augIDs, searchHeroes, searchAugments, searchCombos, compare, prevalence};
 };

@@ -154,7 +154,7 @@ namespace AramVn {
     DateTime lastGoodLobby=DateTime.MinValue;
     Stopwatch captureClock=new Stopwatch();
     volatile bool closing;
-    bool eventFeed,manualPending,savingExample;
+    bool eventFeed,manualPending,savingExample,shortWindow;
     DateTime lastPush=DateTime.MinValue,sentFrameAt=DateTime.MinValue;
     string currentScene="";
     Rectangle clientArea;
@@ -293,6 +293,7 @@ namespace AramVn {
       int w=390,h=625;
       if(options.overlaySize=="sm"){w=340;h=500;}
       else if(options.overlaySize=="lg"){w=440;h=720;}
+      if(shortWindow)h=Math.Min(515,h);
       overlay.Size=new Size(Math.Min(area.Width-30,(int)(w*scale)),Math.Min(area.Height-12,(int)(h*scale)));
       Point pos;
       if(options.overlayCorner=="tl")pos=new Point(area.Left+15,area.Top+Math.Min(90,(area.Height-overlay.Height)/2));
@@ -412,6 +413,9 @@ namespace AramVn {
         return;
       }
       if(msg=="ocr:1"||msg=="ocr:0"){options.ocr=msg=="ocr:1";SaveOptions();State();return;}
+      if(from==overlay&&(msg=="shortWindow:1"||msg=="shortWindow:0")){
+        shortWindow=msg=="shortWindow:1";ApplyOverlayLayout(false);return;
+      }
       if(msg=="toggle")Toggle();
       if(msg=="hide")HideFloat();
       if(msg=="drag"&&from==overlay&&!locked){
@@ -656,9 +660,9 @@ namespace AramVn {
         State();
       }
       var payload=new{type="live",measure=Program.Test,source=snap.Source,phase=snap.Phase,gameMode=snap.GameMode,gameTime=snap.GameTime,
-        mine=snap.Mine,team=snap.Team,bench=snap.Bench,enemies=snap.Enemies,allies=snap.Allies,inhibitors=snap.Inhibitors};
+        mine=snap.Mine,gold=snap.Gold,inventory=snap.MyItems,dead=snap.Dead,team=snap.Team,bench=snap.Bench,enemies=snap.Enemies,allies=snap.Allies,inhibitors=snap.Inhibitors};
       latestLive=payload;hasRoster=selecting&&snap.Team.Count>0;
-      string digest=Program.Json.Serialize(new{snap.Source,snap.Phase,snap.Mine,snap.Team,snap.Bench,snap.Enemies,snap.Inhibitors});
+      string digest=Program.Json.Serialize(new{snap.Source,snap.Phase,snap.Mine,snap.Gold,snap.MyItems,snap.Dead,snap.Team,snap.Bench,snap.Enemies,snap.Inhibitors});
       if(digest!=lastLiveDigest||(snap.LiveConnected&&++liveTicks%6==0)){
         lastLiveDigest=digest;
         overlay.Send(payload);Send(payload);
@@ -777,6 +781,11 @@ namespace AramVn {
     }
     async Task SelfTest(){
       TestCardBadges();
+      var samplePlayer=new {riotId="Local",team="ORDER",championName="Yasuo",isDead=true,items=new[]{new{itemID=3032}}};
+      var testSnap=new LiveSnapshot();
+      LiveClient.ParseAllGameDataJson(Program.Json.Serialize(new{activePlayer=new{riotId="Local",currentGold=351.75},
+        allPlayers=new[]{samplePlayer}}),testSnap);
+      if(testSnap.Gold!=351||!testSnap.Dead||testSnap.MyItems.Single()!="3032")throw new Exception("Live inventory failed");
       for(int step=0;(!Ready||!overlay.Ready)&&step<120;step++)await Task.Delay(100);
       if(!Ready||!overlay.Ready)throw new Exception("WebView chưa sẵn sàng");
       string title=await Web.CoreWebView2.ExecuteScriptAsync("document.querySelector('h1').textContent");
