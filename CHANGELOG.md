@@ -1,5 +1,10 @@
 # Lịch sử phát hành
 
+## 2.7.0
+
+- Thiết lập nhanh, chọn chu kỳ quét 40/60/120 ms, góc riêng cho sảnh, khóa vị trí, giữ phím để xem và tự thoát sau khi mất kết nối.
+- Nhập và xuất cấu hình JSON. Tệp không bật các thao tác tự động và không chứa tài khoản, ảnh hay lịch sử.
+
 ## 2.6.0
 
 - Xác nhận lõi vừa chọn bằng một lần nhấn. Đánh dấu combo theo tướng và lõi đang cầm, giữ nguyên tier gốc.

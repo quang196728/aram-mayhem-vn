@@ -1,6 +1,7 @@
-ARAM MAYHEM VN 2.6.0  |  Trợ lý ARAM Hỗn Loạn
+ARAM MAYHEM VN 2.7.0  |  Trợ lý ARAM Hỗn Loạn
 
 Giải nén toàn bộ rồi mở ARAM-Mayhem-VN.exe ở thư mục ngoài cùng.
+Máy mới ở quán net có thể mở Cài đặt → Thiết lập nhanh. Xuất cấu hình ra tệp JSON để nhập lại trên máy khác. Tệp chỉ chứa tùy chọn giao diện, phím tắt, nhóm thống kê, tướng yêu thích và bộ đồ.
 Dùng Windows 10/11 x64, .NET Framework 4.8 và Microsoft Edge WebView2 Runtime.
 Trong Liên Minh, đặt chế độ hiển thị Không viền hoặc Cửa sổ.
 

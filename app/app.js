@@ -643,8 +643,52 @@ function updateStatus() {
   const texts={idle:'Sẵn sàng',running:'Đang kiểm tra dữ liệu…',latest:'Dữ liệu đã mới nhất',new:'Đã cập nhật dữ liệu',wait:'Đang chờ hai nguồn cùng phiên bản',error:'Cập nhật chưa thành công. Đang giữ dữ liệu cũ.'};
   return `<small>${texts[update.kind]||''}${update.checked?' · '+esc(update.checked):''}</small>`;
 }
+// Portable settings exclude match history, capture and automatic actions.
+function profile(){
+  const {overlaySize,overlayCorner,lobbyCorner,shortcuts,opacity,cards,hold,period,positionLock}=update;
+  return {format:'aram-vn-1',band,favorites,ui:{badge:ui.badge,contrast:ui.contrast,shortBuild:!!ui.shortBuild,bench:ui.bench},
+    sets:read('sets',{}),display:{overlaySize,overlayCorner,lobbyCorner,shortcuts,opacity,cards,hold,period,positionLock,flashSlot}};
+}
+function importProfile(json){
+  try{
+    const p=JSON.parse(json),d=p.display;
+    if(p.format!=='aram-vn-1'||!Object.hasOwn(bands,p.band)||!Array.isArray(p.favorites)||
+       !['quick','large','details'].includes(p.ui.badge)||!['slim','full'].includes(p.ui.bench)||
+       !['sm','md','lg'].includes(d.overlaySize)||!['tr','tl','br','free'].includes(d.overlayCorner)||
+       !['smart','both','panel'].includes(d.cards)||!['F','D'].includes(d.flashSlot)||
+       !Number.isInteger(d.opacity)||d.opacity<65||d.opacity>100||
+       !Array.isArray(d.shortcuts)||d.shortcuts.length!==3||new Set(d.shortcuts).size!==3||
+       !d.shortcuts.every(n=>Number.isInteger(n)&&n>=5&&n<=11))throw Error();
+    const sets={};
+    for(const id of M.heroIDs){
+      if(heroes[id].core.slice(0,3).some(x=>x.items.join(',')===p.sets?.[id]))sets[id]=p.sets[id];
+    }
+    const display={overlaySize:d.overlaySize,overlayCorner:d.overlayCorner,opacity:d.opacity,
+      cards:d.cards,flashSlot:d.flashSlot,shortcuts:d.shortcuts,positionLock:d.positionLock===true,
+      lobbyCorner:['tr','tl','br'].includes(d.lobbyCorner)?d.lobbyCorner:'same',
+      period:[40,60,120].includes(d.period)?d.period:60,hold:d.hold===true};
+    favorites=[...new Set(p.favorites.filter(k=>typeof k==='string'&&M.heroIDs.includes(k)))];
+    ui={...ui,badge:p.ui.badge,bench:p.ui.bench,contrast:p.ui.contrast===true,shortBuild:p.ui.shortBuild===true};
+    save('favorites',favorites);save('ui',ui);save('sets',sets);
+    buildSet=rememberedSet(heroId);
+    changeBand(p.band);
+    send('profileApply:'+JSON.stringify(display));toast('Đã nhập cấu hình.');
+  }catch{toast('Tệp không đúng định dạng cấu hình ARAM Mayhem VN.');}
+}
+function netSetup(){
+  return `<section class="net-mode">
+    <div><b>Chơi ở quán net</b><button class="btn primary" data-act="net-start">Thiết lập nhanh</button></div>
+    <p>Bật tự quét và kết nối LoL, khóa bảng gọn vào góc phải, tắt tự đặt phép và phím lưu ảnh.</p>
+    <div class="checks"><span>Chữ · ${window.MayhemTitleModel?'Tích hợp':'Kiểm tra lại'}</span><span>Phím · ${update.keys?'Sẵn sàng':'Bị trùng'}</span>
+      <span>${update.liveConnected?'Trong trận':update.lcuConnected?'Đã nối client':'Chờ LoL'}</span>
+      ${update.screen?`<span>${esc(update.screen)}</span>`:''}</div>
+    <div class="save-prefs"><button class="btn" data-act="profile-save">${icon('Download',14)}Xuất cấu hình</button>
+    <button class="btn" data-act="profile-open">${icon('Upload',14)}Nhập cấu hình</button></div>
+    <small>Mang theo tướng yêu thích, bộ đồ, nhóm thống kê, phím và giao diện. Tệp không chứa lịch sử trận hay ảnh.</small>
+  </section>`;
+}
 function preferences() {
-  return `<div class="prefs">
+  return `<div class="prefs">${native?netSetup():''}
     <h3>Thống kê và lối chơi</h3>
     <div class="setting"><b>Nhóm người chơi</b>${select('band',bands,band,'Nhóm người chơi')}</div>
     <div class="setting"><b>Vị trí Tốc Biến</b>${select('flash',{F:'Phím F',D:'Phím D'},flashSlot,'Vị trí Tốc Biến')}</div>
@@ -672,7 +716,12 @@ function preferences() {
       <div class="setting"><b>Kích thước lớp phủ</b>${select('ov-size',{sm:'Gọn (340×500)',md:'Vừa (390×625)',lg:'Lớn (440×720)'},update.overlaySize||'md','Kích thước lớp phủ')}</div>
       <div class="setting"><b>Vị trí lớp phủ</b>${select('ov-corner',{tr:'Góc trên phải',tl:'Góc trên trái',br:'Góc dưới phải',free:'Tự do'},update.overlayCorner||'tr','Vị trí lớp phủ')}</div>
       <div class="setting"><b>Độ đậm lớp phủ</b>${select('opacity',{'100':'100%','95':'95%','85':'85%','75':'75%','65':'65%'},String(update.opacity||95),'Độ đậm')}</div>
+      <div class="setting"><b>Góc riêng cho sảnh</b>${select('lobby-corner',{same:'Theo lớp phủ',tr:'Trên phải',tl:'Trên trái',br:'Dưới phải'},update.lobbyCorner||'same','Góc sảnh')}</div>
+      <div class="setting"><b>Khóa vị trí</b>${select('pos-lock',{'0':'Tắt','1':'Bật'},update.positionLock?'1':'0','Khóa vị trí')}</div>
+      <div class="setting"><b>Chu kỳ tự quét</b>${select('period',{'40':'Nhanh · 40 ms','60':'Chuẩn · 60 ms','120':'Máy yếu · 120 ms'},String(update.period||60),'Chu kỳ')}</div>
+      <div class="setting"><b>Thoát khi mất kết nối LoL 90 giây</b>${select('exit-client',{'0':'Tắt','1':'Bật'},update.exitWithClient?'1':'0','Tự thoát')}</div>
       <h3>Phím tắt</h3>
+      <div class="setting"><b>Phím xem lớp phủ</b>${select('hold-mode',{'0':'Nhấn bật / tắt','1':'Giữ để xem'},update.hold?'1':'0','Giữ phím')}</div>
       ${['Bật hoặc ẩn lớp phủ','Quét màn hình','Bật hoặc tắt nhấp xuyên'].map((label,i)=>
         `<div class="setting">${label}${select('hk-'+i,keyChoices,String(update.shortcuts[i]),label)}</div>`).join('')}
       <div class="setting"><b>Bộ trang bị LoL</b><button class="btn" data-act="export-items">${icon('Download',15)}Xuất Item Set (${esc(hero.name)})</button></div>
@@ -691,7 +740,7 @@ function preferences() {
     <p>Dữ liệu từ ${link('https://arammayhem.com/data/','arammayhem.com')} (${link('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')}). Đã lọc các combo và bổ sung tên tiếng Việt.</p>
     <p>Thống kê máy chủ Trung Quốc đến ${date(D.sample)} từ ${link('https://github.com/czgreat/aramhex-data','czgreat/aramhex-data')} (${link('https://creativecommons.org/licenses/by-nc/4.0/','CC BY-NC 4.0')}). Dùng cho mục đích phi thương mại. Số trận và số trận thắng được dùng để tính tỉ lệ, chênh lệch và thứ hạng.</p>
     <p>Tham khảo ${link('https://aramhex.com/','AramHex')} và ${link('https://github.com/czgreat/aramhex','mã nguồn MIT')} cho cách so sánh lõi, giày, đồ khởi đầu và kỹ năng. Hình ảnh và dữ liệu tiếng Việt © Riot Games qua Data Dragon ${D.version} và ${link('https://www.communitydragon.org/','CommunityDragon')}. Một số mô tả đã rút gọn.</p>
-    <p class="muted">Công cụ độc lập, không được Riot Games bảo trợ. Ảnh quét chỉ được xử lý tạm thời trên thiết bị.</p>
+    <p class="muted">Công cụ độc lập, không được Riot Games bảo trợ. Ảnh quét xử lý trên thiết bị. Chỉ phím lưu mẫu lỗi mới ghi ảnh ra tệp.</p>
   </div>`;
 }
 function settings() { show('settings','Cài đặt & dữ liệu',preferences()); }
@@ -1126,6 +1175,12 @@ const actions={
   'opacity-cycle':()=>native?send('cycleOpacity'):toast('Chỉ áp dụng cho cửa sổ lớp phủ Windows.'),
   'apply-spells':()=>{const s=spellOrder(hero.sums[0]);send('applySpells:'+s.join('+'));},
   examples:()=>send('openExamples'),
+  'net-start':()=>{
+    ui={...ui,badge:'quick',bench:'slim',shortBuild:true,favoriteSound:false};
+    save('ui',ui);send('netPreset');render();toast('Đã bật thiết lập quán net.');
+  },
+  'profile-save':()=>send('profileSave:'+JSON.stringify(profile())),
+  'profile-open':()=>send('profileOpen'),
   'export-items':exportItemSet,
   'swap-bench':id=>{if(native)send('swapBench:'+id);},
   restart:()=>send('restart'),
@@ -1194,6 +1249,11 @@ document.addEventListener('change',e=>{
     case 'auto-spells':send('autoSpells:'+v);break;
     case 'cards':send('cards:'+v);break;
     case 'ocr':send('ocr:'+v);break;
+    case 'lobby-corner':send('lobbyCorner:'+v);break;
+    case 'hold-mode':send('hold:'+v);break;
+    case 'pos-lock':send('positionLock:'+v);break;
+    case 'period':send('period:'+v);break;
+    case 'exit-client':send('exitWithClient:'+v);break;
     case 'auto-hide':send('autoHide:'+v);break;
     case 'tray':send('tray:'+v);break;
     case 'ov-size':send('size:'+v);break;
@@ -1279,6 +1339,7 @@ window.addEventListener('storage',e=>{
 });
 native?.addEventListener('message',e=>{
   const msg=e.data;
+  if(msg.type==='profile')importProfile(msg.json);
   if(msg.type==='state'){
     update={...update,...msg};
     if(msg.flashSlot==='D'||msg.flashSlot==='F'){flashSlot=msg.flashSlot;save('flash',flashSlot);}

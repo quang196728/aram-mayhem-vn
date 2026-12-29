@@ -138,7 +138,9 @@ namespace AramVn {
     public int hours=3, opacity=95, x=int.MinValue, y=int.MinValue;
     public int[] shortcuts={8,9,10};
     public string cards="smart";
-    public bool ocr=true, examples=false;
+    public bool ocr=true, examples=false, hold=false, positionLock=false, exitWithClient=false;
+    public string lobbyCorner="same";
+    public int period=60;
     public bool autoLobby=true;
     public bool detect=false, lcu=true, autoHide=true, minimizeToTray=false, autoSpells=false;
     public string flashSlot="F", overlaySize="md", overlayCorner="tr";
@@ -178,6 +180,8 @@ namespace AramVn {
       }
       if(options.shortcuts==null||options.shortcuts.Length!=3||options.shortcuts.Distinct().Count()!=3||
         options.shortcuts.Any(n=>n<5||n>11))options.shortcuts=new[]{8,9,10};
+      if(!new[]{40,60,120}.Contains(options.period))options.period=60;
+      if(!new[]{"same","tr","tl","br"}.Contains(options.lobbyCorner))options.lobbyCorner="same";
       if(options.flashSlot!="D"&&options.flashSlot!="F")options.flashSlot="F";
       if(options.overlaySize!="sm"&&options.overlaySize!="md"&&options.overlaySize!="lg")options.overlaySize="md";
       if(options.overlayCorner!="tr"&&options.overlayCorner!="tl"&&options.overlayCorner!="br"&&options.overlayCorner!="free")options.overlayCorner="tr";
@@ -288,7 +292,8 @@ namespace AramVn {
       Activate();
     }
     void ApplyOverlayLayout(bool initial){
-      var area=clientArea.IsEmpty||options.overlayCorner=="free"?Screen.PrimaryScreen.WorkingArea:clientArea;
+      string corner=Corner;
+      var area=clientArea.IsEmpty||corner=="free"?Screen.PrimaryScreen.WorkingArea:clientArea;
       double scale=DeviceDpi/96.0;
       int w=390,h=625;
       if(options.overlaySize=="sm"){w=340;h=500;}
@@ -296,18 +301,18 @@ namespace AramVn {
       if(shortWindow)h=Math.Min(515,h);
       overlay.Size=new Size(Math.Min(area.Width-30,(int)(w*scale)),Math.Min(area.Height-12,(int)(h*scale)));
       Point pos;
-      if(options.overlayCorner=="tl")pos=new Point(area.Left+15,area.Top+Math.Min(90,(area.Height-overlay.Height)/2));
-      else if(options.overlayCorner=="br")pos=new Point(area.Right-overlay.Width-15,area.Bottom-overlay.Height-15);
-      else if(options.overlayCorner=="free"&&options.x!=int.MinValue){
+      if(corner=="tl")pos=new Point(area.Left+15,area.Top+Math.Min(90,(area.Height-overlay.Height)/2));
+      else if(corner=="br")pos=new Point(area.Right-overlay.Width-15,area.Bottom-overlay.Height-15);
+      else if(corner=="free"&&options.x!=int.MinValue){
         pos=new Point(options.x,options.y);
         if(!Screen.AllScreens.Any(s=>s.WorkingArea.Contains(new Rectangle(pos,overlay.Size))))
           pos=new Point(area.Right-overlay.Width-15,area.Y+Math.Min(90,(area.Height-overlay.Height)/2));
-      }else if(!initial&&options.overlayCorner=="free"){
+      }else if(!initial&&corner=="free"){
         pos=overlay.Location;
       }else{
         pos=new Point(area.Right-overlay.Width-15,area.Y+Math.Min(90,(area.Height-overlay.Height)/2));
       }
-      if(options.overlayCorner!="free"){
+      if(corner!="free"){
         pos.Y=Math.Max(area.Top,Math.Min(pos.Y,area.Bottom-overlay.Height));
       }
       overlay.Location=pos;
@@ -317,12 +322,14 @@ namespace AramVn {
     }
     void SaveOptions(){
       if(Program.Test)return;
-      options.x=overlay.Left;options.y=overlay.Top;
+      if(Corner=="free"){options.x=overlay.Left;options.y=overlay.Top;}
       try{File.WriteAllText(config,Program.Json.Serialize(options));}catch(Exception e){Program.Log(e.Message);}
     }
     void State(){
       var state=new{type="state",version=typeof(Main).Assembly.GetName().Version.ToString(3),kind=kind,interval=options.hours,opacity=options.opacity,detect=options.detect,
         @checked=check,overlay=overlay.Visible,locked=locked,keys=keys,badKeys=badKeys.ToArray(),available=available,releaseFailed=releaseFailed,
+        hold=options.hold,period=options.period,positionLock=options.positionLock,exitWithClient=options.exitWithClient,
+        lobbyCorner=options.lobbyCorner,screen=clientArea.IsEmpty?"":clientArea.Width+" × "+clientArea.Height,
         shortcuts=options.shortcuts,cards=options.cards,examples=options.examples,ocr=options.ocr,ocrLanguages=ocrLanguages,
         autoLobby=options.autoLobby,events=eventFeed,lcuEnabled=options.lcu,autoHide=options.autoHide,minimizeToTray=options.minimizeToTray,autoSpells=options.autoSpells,
         flashSlot=options.flashSlot,overlaySize=options.overlaySize,overlayCorner=options.overlayCorner,debug=debugMode,
@@ -370,7 +377,10 @@ namespace AramVn {
     protected override void WndProc(ref Message msg){
       if(msg.Msg==0x0312) {
         switch(msg.WParam.ToInt32()){
-          case 8:Toggle();break;
+          case 8:
+            if(options.hold&&!overlay.Visible){peeking=true;ShowFloat();}
+            else Toggle();
+            break;
           case 9:Scan(false);break;
           case 10:Lock();break;
           case 11:SaveExample();break;
@@ -396,6 +406,7 @@ namespace AramVn {
         }
         return;
       }
+      if(PreferencesMessage(msg,from))return;
       if(msg.StartsWith("hotkey:")&&!Program.Test){ChangeShortcut(msg,from);return;}
       if(msg.StartsWith("titles:")){RecognizeTitles(msg.Substring(7),from);return;}
       if(msg.StartsWith("labels:")&&from==overlay){PresentCards(msg.Substring(7));return;}
@@ -418,7 +429,8 @@ namespace AramVn {
       }
       if(msg=="toggle")Toggle();
       if(msg=="hide")HideFloat();
-      if(msg=="drag"&&from==overlay&&!locked){
+      if(msg=="drag"&&from==overlay&&!locked&&!options.positionLock){
+        if(currentScene=="lobby")options.lobbyCorner="same";
         Win.ReleaseCapture();Win.SendMessage(overlay.Handle,0xA1,2,0);options.overlayCorner="free";SaveOptions();State();
       }
       if(msg=="scan"&&!Program.Test)from.Send(new{type="toast",text="Chuyển sang LoL và nhấn "+Shortcut(1)+" để quét lõi."});
@@ -557,6 +569,7 @@ namespace AramVn {
       }
     }
     void Tick(){
+      CheckClientExit();if(closing)return;
       if(DateTime.UtcNow>=next&&!checking&&!InMatchPhase())CheckUpdates();
       if(pendingUpdateReload&&!InMatchPhase()){
         pendingUpdateReload=false;
@@ -590,13 +603,15 @@ namespace AramVn {
       if(closing||Program.Test)return;
       var now=DateTime.UtcNow;
       Rectangle area;
+      CheckPeek();
       string scene=Win.Scene(out area);
-      if(scene!=""&&area!=clientArea){
+      if(scene!=""&&(area!=clientArea||scene!=currentScene)){
         clientArea=area;
-        if(options.overlayCorner!="free")ApplyOverlayLayout(false);
+        if(scene==currentScene&&Corner!="free")ApplyOverlayLayout(false);
       }
       if(scene!=currentScene){
         currentScene=scene;
+        if(scene!="")ApplyOverlayLayout(false);
         CancelCapture();grabber.RequestNext();
         if(scene=="lobby")inGameView=false;
         if(scene=="game"&&!inGameView&&overlay.Ready){
@@ -604,7 +619,7 @@ namespace AramVn {
         }
         if(scene!="")lastLivePoll=DateTime.MinValue;
       }
-      int period=scene=="game"&&options.detect?60:scene=="lobby"||phase=="ChampSelect"?60:225;
+      int period=peeking?40:scene=="game"&&options.detect?options.period:scene=="lobby"||phase=="ChampSelect"?60:225;
       if(period!=pulse.Interval)pulse.Interval=period;
       double sincePush=(now-lastPush).TotalMilliseconds;
       int poll=phase=="ChampSelect"?(sincePush<1600?550:115):scene=="lobby"?320:1800;
@@ -656,6 +671,7 @@ namespace AramVn {
       bool stateChanged=forceState||snap.LcuConnected!=lcuConnected||snap.LiveConnected!=liveConnected||snap.Phase!=phase||snap.GameMode!=gameMode;
       lcuConnected=snap.LcuConnected;liveConnected=snap.LiveConnected;phase=snap.Phase;gameMode=snap.GameMode;gameTime=snap.GameTime;
       if(stateChanged){
+        if(options.lobbyCorner!="same")ApplyOverlayLayout(false);
         if(debugMode)Program.Log("Live state lcu="+lcuConnected+" live="+liveConnected+" phase="+phase+" mode="+gameMode);
         State();
       }

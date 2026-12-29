@@ -54,7 +54,7 @@ def build():
                                           "System.Runtime.InteropServices.WindowsRuntime.dll")]
     winrt += [metadata / ("Windows." + name + ".winmd") for name in
               ("Media", "Foundation", "Globalization", "Graphics", "Storage", "Networking", "Security")]
-    compile_cs(["Mayhem.cs","LiveClient.cs","CardBadges.cs","CardOcr.cs","LeagueEvents.cs","FrameGrabber.cs","LatencyTest.cs"],BIN/'Mayhem.exe',
+    compile_cs(["Mayhem.cs","Preferences.cs","LiveClient.cs","CardBadges.cs","CardOcr.cs","LeagueEvents.cs","FrameGrabber.cs","LatencyTest.cs"],BIN/'Mayhem.exe',
                ['System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll',
                 'System.Web.Extensions.dll']+winrt+[BIN/f for f in libs])
     launcher_refs=['System.dll','System.Windows.Forms.dll','System.IO.Compression.dll',

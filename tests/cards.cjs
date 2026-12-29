@@ -44,11 +44,26 @@ const path=require('node:path');
     await p.goto(address+'?overlay');
     await p.evaluate(()=>reply({type:'state',cards:'both',ocr:true,ocrLanguages:'en-US, zh-CN'}));
     await p.locator('[data-act=settings]').first().click();
+    await p.evaluate(()=>reply({type:'state',cards:'smart',opacity:95,period:60,screen:'1920 × 1080'}));
+    await p.locator('[data-act=net-start]').click();
+    assert(await p.evaluate(()=>sent.includes('netPreset')&&JSON.parse(localStorage.getItem('vn.ui')).bench==='slim'));
+    await p.selectOption('#period','120');
+    await p.selectOption('#hold-mode','1');
+    await p.selectOption('#lobby-corner','tl');
+    await p.locator('[data-act=profile-save]').click();
+    const portable=await p.evaluate(()=>JSON.parse(sent.find(s=>s.startsWith('profileSave:')).slice(12)));
+    assert(!('history' in portable)&&!('examples' in portable.display));
+    await p.evaluate(profile=>reply({type:'profile',json:JSON.stringify({...profile,favorites:['22','bad'],display:{...profile.display,examples:true}})}),portable);
+    assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('vn.favorites'))),['22']);
+    assert(await p.evaluate(()=>sent.includes('period:120')&&sent.includes('lobbyCorner:tl')&&sent.includes('hold:1')&&
+      !sent.find(s=>s.startsWith('profileApply:')).includes('examples')));
+    await p.evaluate(()=>reply({type:'profile',json:'{"format":"invalid"}'}));
+    assert.equal(await p.evaluate(()=>sent.filter(s=>s.startsWith('profileApply:')).length),1);
     await p.selectOption('#auto-lobby','0');
     assert(await p.evaluate(()=>sent.includes('autoLobby:0')));
     await p.selectOption('#hk-1','7');
     assert(await p.evaluate(()=>sent.includes('hotkey:1:7')));
-    await p.evaluate(()=>reply({type:'state',shortcuts:[8,7,10],locked:false}));
+    await p.evaluate(()=>reply({type:'state',cards:'both',shortcuts:[8,7,10],locked:false}));
     assert.match(await p.locator('.mini-footer').innerText(),/Alt \+ F7 quét/);
     await p.keyboard.press('Escape');
     assert.deepEqual(await p.evaluate(()=>{
