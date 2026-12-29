@@ -106,6 +106,9 @@ const root=process.argv[2]||'app';
     }
     await p.evaluate(()=>reply({...live,inventory:['1042'],gold:350}));
     assert.match(await p.locator('.next-buy').innerText(),/Ná Cao Su Trinh Sát/);
+    await p.evaluate(()=>{window.priceNode=document.querySelector('.gear-step');reply({...live,inventory:['1042'],gold:270});});
+    assert(await p.evaluate(()=>priceNode.isConnected));
+    assert.match(await p.locator('.next-buy').innerText(),/Dao Găm/);
     await p.evaluate(()=>reply({...live,inventory:['3032'],gold:1250}));
     assert.equal(await p.locator('.gear-step.bought').count(),1);
     assert.equal(await p.locator('.gear-step.next-item').getAttribute('data-id'),'123430');

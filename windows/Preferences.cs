@@ -55,7 +55,7 @@ namespace AramVn {
       }
     }
     bool PreferencesMessage(string msg,Surface from){
-      if(Program.Test)return false;
+      if(Program.Test||msg.Length>65536)return false;
       try{
         if(msg=="netPreset"){
           options.overlaySize="sm";options.overlayCorner="tr";options.lobbyCorner="same";

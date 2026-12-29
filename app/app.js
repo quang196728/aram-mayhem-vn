@@ -9,7 +9,9 @@ const ranks = {prismatic:'Kim Cương',gold:'Vàng',silver:'Bạc'};
 const bands = {all:'Tất cả',casual:'Giải trí',mid:'Trung bình',high:'Top 5%'};
 const styles = {strong:'Kết hợp mạnh',god:'Nổi bật',trap:'Cần cân nhắc',blackTech:'Lối chơi lạ',bug:'Có lỗi',entertainment:'Giải trí'};
 const roles= ['Đấu sĩ','Pháp sư','Xạ thủ','Sát thủ','Hỗ trợ','Đỡ đòn'];
-const pages={home:['Crosshair','Trợ lý'],ranks:['Trophy','Xếp hạng'],library:['Hexagon','Thư viện lõi'],combos:['Combine','Combo']};
+const journal=MayhemHistory(D,localStorage);
+let watchingHistory=false;
+const pages={home:['Crosshair','Trợ lý'],ranks:['Trophy','Xếp hạng'],library:['Hexagon','Thư viện lõi'],combos:['Combine','Combo'],history:['History','Lịch sử']};
 const art = `art/${D.version}`;
 const native=window.chrome?.webview;
 const mini=location.search.includes('overlay');
@@ -119,6 +121,7 @@ function phasePill() {
 }
 function changeBand(value) {
   if (!Object.hasOwn(bands, value)) return;
+  if(band!==value)clearHand();
   band=value; heroes=M.views[band]; hero=heroes[heroId]; save('band',value); render();
 }
 function head() {
@@ -270,6 +273,60 @@ function roleButtons(curr,action) {
 }
 function collectionHeading(iconName,label,subtitle) {
   return `<div class="collection-head">${title(iconName,label)}<p>${subtitle}</p></div>`;
+}
+function matchHistory(){
+  const v=journal.view(),s=v.stats;
+  const statuses={
+    offline:'Mở League Client và đăng nhập để xem lịch sử.',
+    loading:'Đang lấy các trận gần đây từ client…',
+    playing:'Đợi kết thúc trận để đồng bộ. Dữ liệu đã tải vẫn xem được.',
+    unavailable:'Client chưa trả lịch sử. Thử lại sau khi kết thúc trận.',
+    storage:'Không truy cập được bộ nhớ trên máy. Hãy thử lại.',
+    ok:'Đã đồng bộ từ client'
+  };
+  const ratio=rate=>rate==null?'—':pct(rate);
+  const stamp=ms=>new Date(ms).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const tags={win:'Thắng',loss:'Thua',unknown:'Chưa rõ'};
+  const record=r=>`<article class="game-record ${r.result}">
+    <div class="match-outcome"><b>${tags[r.result]}</b><small>${fmtTime(r.seconds)} · ${stamp(r.start)}</small></div>
+    <button class="personal-hero" data-act="hero" data-id="${r.champion}">${img('portraits',r.champion)}<span>${esc(heroes[r.champion].name)}<small>#${r.id}</small></span></button>
+    <div class="record-score"><b>${r.k} <i>/</i> <em>${r.d}</em> <i>/</i> ${r.a}</b>
+      <small>${num(r.damage)} sát thương · ${num(r.cs)} lính</small></div>
+    <div class="record-build"><div>${r.items.length?r.items.map(k=>item(k,true)).join(''):'<small>Chưa có trang bị</small>'}</div>
+      <div>${r.augments.length?r.augments.map(k=>`<button class="record-aug" data-act="record-augment" data-id="${r.champion}-${k}" title="${esc(A[k].name)}">${augIcon(k,'xs')}<span>${esc(A[k].name)}</span></button>`).join(''):'<small>Chưa có dữ liệu lõi</small>'}</div></div>
+  </article>`;
+  const most=(rows,byHero)=>rows.slice(0,5).map(g=>
+    `<button class="history-rank" data-act="${byHero?'hist-hero':'augment'}" data-id="${g.id}">
+      ${byHero?img('portraits',g.id):augIcon(g.id,'xs')}
+      <span>${esc(byHero?heroes[g.id].name:A[g.id].name)}<small>${g.total} trận</small></span><b>${ratio(g.rate)}</b></button>`).join('');
+  const blank=!v.connected?'Chờ tài khoản':!v.count?'Chưa có trận Hỗn Loạn':'Không có trận phù hợp';
+  return `<section class="history-room">
+    <div class="history-bar"><div><h2>${icon('History',22)} Lịch sử trận</h2>
+      <p>${v.name?`<strong>${esc(v.name)}</strong> · `:''}${statuses[v.status]}</p></div>
+      <div>${v.connected?`<button class="btn" data-act="hist-store">${v.persist?'Xóa bản lưu trên máy':'Lưu trên máy này'}</button>`:''}
+      <button class="btn primary" data-act="hist-refresh" ${v.status==='loading'?'disabled':''}>${icon('RefreshCw',15)}Đồng bộ</button></div>
+    </div>
+    <div class="history-account">${icon('Shield',15)}<span>${v.persist?'Đang lưu tối đa 100 trận cho tài khoản này. Chỉ dùng trên máy cá nhân.':'Chỉ giữ trong phiên. Lịch sử không đi kèm tệp cấu hình.'}</span></div>
+    ${v.count?`<div class="history-filters">
+      ${select('hist-champ',{'':'Tất cả tướng',...Object.fromEntries(v.champions.map(g=>[g.id,heroes[g.id].name]))},v.hero,'Tướng')}
+      ${select('hist-result',{'':'Mọi kết quả',...tags},v.filter,'Kết quả')}
+      <span>${s.total} / ${v.count} trận</span></div>`:''}
+    ${s.total?`<div class="history-score">
+      <section><span>Tỉ lệ thắng</span><strong class="mint">${ratio(s.rate)}</strong>
+        <small>${s.win} thắng · ${s.loss} thua</small></section>
+      <section><span>KDA</span><strong>${s.kda.toFixed(2).replace('.',',')}</strong><small>${s.k} / ${s.d} / ${s.a} tổng</small></section>
+      <section><span>Sát thương / trận</span><strong>${num(Math.round(s.damage/s.total))}</strong><small>Lên tướng địch</small></section>
+      <section><span>Thời lượng TB</span><strong>${fmtTime(s.time/s.total)}</strong>
+        <div class="match-sequence" aria-label="Kết quả 12 trận gần nhất">${v.rows.slice(0,12).map(r=>`<i class="${r.result}" title="${tags[r.result]}"></i>`).join('')}</div></section>
+    </div>
+    <div class="history-columns"><div><h3>Trận gần đây</h3>${v.rows.map(record).join('')}</div>
+    <aside><h3>Tướng hay chơi</h3><div class="history-list">${most(v.champions,true)}</div>
+      <h3>Lõi hay chọn</h3><div class="history-list">${most(v.augs,false)||'<p>Client chưa cung cấp dữ liệu lõi.</p>'}</div>
+      <p>Tỉ lệ thắng tính riêng trên những trận biết kết quả. Dữ liệu cá nhân không ảnh hưởng đến tier chung.</p></aside></div>`:
+      `<div class="history-blank">${icon('History',38)}<b>${blank}</b>
+        <p>${v.connected?'Công cụ lọc ARAM Hỗn Loạn trong tối đa 20 trận gần nhất do client trả về.':'Dùng bản Windows và bật kết nối LoL trong Cài đặt. Bảng sẽ hiện theo Riot ID đang đăng nhập.'}</p>
+        <button class="btn" data-act="${v.count?'hist-reset':'settings'}">${v.count?'Bỏ bộ lọc':'Mở cài đặt'}</button></div>`}
+  </section>`;
 }
 function ranking() {
   return `${collectionHeading('Trophy','Xếp hạng tướng',`${M.heroIDs.length} tướng · Máy chủ Trung Quốc · Chọn một tướng để xem lõi và trang bị.`)}
@@ -445,10 +502,15 @@ function overlay(){
     ${miniTab==='ability'?spellPanel():miniRows()}`+footer;
 }
 function render(){
+  if(!mini&&watchingHistory!==(route==='history')){
+    watchingHistory=route==='history';
+    journal.receive({type:'identity',key:'',name:''});
+    send(watchingHistory?'history:open':'history:close');
+  }
   const scrollBox=mini&&$('.loadout,.spell-panel'),y=scrollBox?.scrollTop;
   hideTip(); document.body.classList.toggle('mini',mini);
   $('#header').innerHTML=head();
-  page.innerHTML=mini?overlay():({home,ranks:ranking,library,combos})[route]();
+  page.innerHTML=mini?overlay():({home,ranks:ranking,library,combos,history:matchHistory})[route]();
   if(scrollBox&&y) {const current=$('.'+scrollBox.classList[0]);if(current)current.scrollTop=y;}
   if(mini){
     const small=!!(ui.shortBuild&&pane==='build'&&!lobby);
@@ -682,6 +744,7 @@ function netSetup(){
     <div class="checks"><span>Chữ · ${window.MayhemTitleModel?'Tích hợp':'Kiểm tra lại'}</span><span>Phím · ${update.keys?'Sẵn sàng':'Bị trùng'}</span>
       <span>${update.liveConnected?'Trong trận':update.lcuConnected?'Đã nối client':'Chờ LoL'}</span>
       ${update.screen?`<span>${esc(update.screen)}</span>`:''}</div>
+    <p id="scan-ms">${measurementText()}</p>
     <div class="save-prefs"><button class="btn" data-act="profile-save">${icon('Download',14)}Xuất cấu hình</button>
     <button class="btn" data-act="profile-open">${icon('Upload',14)}Nhập cấu hình</button></div>
     <small>Mang theo tướng yêu thích, bộ đồ, nhóm thống kê, phím và giao diện. Tệp không chứa lịch sử trận hay ảnh.</small>
@@ -743,7 +806,11 @@ function preferences() {
     <p class="muted">Công cụ độc lập, không được Riot Games bảo trợ. Ảnh quét xử lý trên thiết bị. Chỉ phím lưu mẫu lỗi mới ghi ảnh ra tệp.</p>
   </div>`;
 }
-function settings() { show('settings','Cài đặt & dữ liệu',preferences()); }
+let timings;
+function measurementText(){
+  return timings?.count?`Tự quét · ${timings.count} lượt gần nhất · Trung vị ${timings.median} ms · P95 ${timings.p95} ms`:'Chưa có số đo từ lúc chụp đến khi đặt nhãn.';
+}
+function settings() {if(native)send('timings');show('settings','Cài đặt & dữ liệu',preferences());}
 let hoverTimer;
 function showTip(el) {
   if(!el||window.matchMedia('(hover: none)').matches) return;
@@ -850,7 +917,8 @@ function sendLabels(ids,frame,fraction=1,preview=false){
   const rows=M.compare(hero,ids),{verdicts}=adviceFor(rows);
   const hasUnresolved=ids.length<ids.total||ids.slots.some(s=>s.uncertain);
   const cards=rows.map((r,i)=>{
-    const {x,y,step,uncertain}=ids.slots[i];
+    const {x,y,step,uncertain,key}=ids.slots[i];
+    const binding=A[r.id].slot||(A[r.id].ability?key:'')||'';
     const name=A[r.id].name;
     const grade=M.augGrade(r);
     const d=Number(r.delta?.toFixed(1));
@@ -859,9 +927,9 @@ function sendLabels(ids,frame,fraction=1,preview=false){
     const warning=r.thin==='too_few'||r.allCount&&r.allCount<1000;
     const combo=uncertain?'':M.synergy(heroId,held,r.id);
     const tentative=hasUnresolved&&r.verdict!=='unknown';
-    return {layout:ui.badge,contrast:ui.contrast,advice:uncertain?'Chưa rõ tên':combo||(tentative?'Tham khảo':verdicts[r.verdict]),
-      id:uncertain?'':r.id,name:uncertain?'':name,grade:uncertain?'':grade,slot:uncertain?'':A[r.id].slot||'',x,y:y*fraction,step,verdict:uncertain?'check':tentative?'ok':r.verdict,
-      label:uncertain?'Chưa rõ tên lõi':`${grade?grade+' · ':''}${A[r.id].slot?A[r.id].slot+' · ':''}${tentative?'Tham khảo':verdicts[r.verdict]}${warning?' · Mẫu ít':''}`,
+    return {layout:ui.badge,contrast:ui.contrast,advice:uncertain?'Chưa rõ tên':(binding?binding+' · ':'')+(combo||(tentative?'Tham khảo':verdicts[r.verdict])),
+      id:uncertain?'':r.id,name:uncertain?'':name,grade:uncertain?'':grade,slot:uncertain?'':binding,x,y:y*fraction,step,verdict:uncertain?'check':tentative?'ok':r.verdict,
+      label:uncertain?'Chưa rõ tên lõi':`${grade?grade+' · ':''}${binding?binding+' · ':''}${tentative?'Tham khảo':verdicts[r.verdict]}${warning?' · Mẫu ít':''}`,
       summary:uncertain?hotkey(1):r.rate==null?name:`${pct(r.rate).replace('&lt;','<')}   ${pp}`,
       stats:uncertain?'Chọn tên thủ công':combo?combo+' · '+stat:stat,items:r.id==='3081'&&!uncertain?hero.destiny.slice(0,3):[]};
   });
@@ -997,7 +1065,7 @@ function applyLivePayload(msg) {
   const bench=mapIds(msg.bench);
   const enemies=(msg.enemies||[]).map(e=>({id:M.heroByCode(e.id||e.code||e.raw),items:(e.items||[]).map(String)})).filter(e=>e.id);
   const allies=(msg.allies||[]).map(e=>({id:M.heroByCode(e.id||e.code||e.raw),items:(e.items||[]).map(String)})).filter(e=>e.id);
-  const prevPhase=liveData?.phase,prevLobby=lobby;
+  const prevPhase=liveData?.phase,prevLobby=lobby,hadInhibitors=!!liveData?.inhibitors?.length;
   const oldEnemies=liveData?.enemies,oldItems=liveData?.inventory,oldGold=liveData?.gold;
   const inventory=mine?(msg.inventory||allies.find(a=>a.id===mine)?.items||[]).map(String):[];
   const gold=mine&&Number.isFinite(msg.gold)?Math.floor(msg.gold):null;
@@ -1028,7 +1096,7 @@ function applyLivePayload(msg) {
     held=[];save('held',[]);
   }
   if(mine&&mine!==heroId&&(!popup||popup==='compare')){
-    switchHero(mine,true,false);
+    switchHero(mine,route!=='history',false);
     return;
   }
   if(lobby&&prevLobby&&msg.phase==='ChampSelect'&&prevPhase===msg.phase){
@@ -1060,9 +1128,22 @@ function applyLivePayload(msg) {
     const slot=$('.home-lobby');
     if(slot){slot.innerHTML=lobbyPanel();return;}
   }
+  const sameOpponents=JSON.stringify(oldEnemies)===JSON.stringify(enemies);
+  if(!mini&&msg.phase==='InProgress'&&prevPhase===msg.phase&&sameOpponents&&hadInhibitors===!!liveData.inhibitors.length){
+    const pill=$('.controls .live-pill');
+    if(pill&&update.liveConnected)pill.textContent='Trong trận · '+fmtTime(liveData.gameTime);
+    return;
+  }
   if(mini&&prevPhase===msg.phase&&!lobby&&msg.phase==='InProgress'){
     if($('#mini-clock'))$('#mini-clock').innerHTML=inhibStrip();
-    if(pane!=='build'||oldGold===gold&&JSON.stringify(oldItems)===JSON.stringify(inventory)&&JSON.stringify(oldEnemies)===JSON.stringify(enemies))return;
+    if(pane!=='build')return;
+    if(JSON.stringify(oldItems)===JSON.stringify(inventory)&&sameOpponents){
+      if(gold!==oldGold&&$('.next-buy b')){
+        const core=hero.core[buildSet]||hero.core[0];
+        $('.next-buy b').innerHTML=purchaseText(M.shopping(core.items,inventory,gold));
+      }
+      return;
+    }
     const current=$('.loadout');
     if(current){
       const next=loadout();
@@ -1181,6 +1262,22 @@ const actions={
   },
   'profile-save':()=>send('profileSave:'+JSON.stringify(profile())),
   'profile-open':()=>send('profileOpen'),
+  'record-augment':id=>{
+    const [champ,aug]=id.split('-');
+    const a=A[aug],h=heroes[champ],r=M.stats(h,aug);
+    show('record-augment',esc(a.name),`<div class="line">${img('portraits',champ,'avatar')}${esc(h.name)} ${augTier(r)} ${pct(r.rate)} · ${gamesLabel(r)}</div><p class="muted">${esc(a.description)}</p>`);
+  },
+  'hist-refresh':()=>send('history:refresh'),
+  'hist-hero':id=>{journal.choose('hero',id);render();},
+  'hist-reset':()=>{journal.choose('hero','');journal.choose('result','');render();},
+  'hist-store':()=>{
+    const v=journal.view();
+    if(!v.connected)return;
+    if(!v.persist){journal.save(true);render();return;}
+    show('delete-history','Xóa bản lưu trên máy',`<p class="muted">Chỉ xóa bản lưu có trên máy này của ${esc(v.name)}. Bạn vẫn có thể đồng bộ lại với League Client.</p>
+      <div class="dialog-actions"><button class="btn" data-act="close">Hủy</button><button class="btn primary" data-act="hist-remove">Xóa bản lưu</button></div>`);
+  },
+  'hist-remove':()=>{journal.save(false);dismiss();render();},
   'export-items':exportItemSet,
   'swap-bench':id=>{if(native)send('swapBench:'+id);},
   restart:()=>send('restart'),
@@ -1249,6 +1346,8 @@ document.addEventListener('change',e=>{
     case 'auto-spells':send('autoSpells:'+v);break;
     case 'cards':send('cards:'+v);break;
     case 'ocr':send('ocr:'+v);break;
+    case 'hist-champ':journal.choose('hero',v);render();break;
+    case 'hist-result':journal.choose('result',v);render();break;
     case 'lobby-corner':send('lobbyCorner:'+v);break;
     case 'hold-mode':send('hold:'+v);break;
     case 'pos-lock':send('positionLock:'+v);break;
@@ -1339,6 +1438,14 @@ window.addEventListener('storage',e=>{
 });
 native?.addEventListener('message',e=>{
   const msg=e.data;
+  if(!mini&&watchingHistory&&['identity','historyGames','historyState'].includes(msg.type)){
+    if(journal.receive(msg)){
+      if(msg.type==='identity'&&popup==='delete-history')dismiss();
+      render();
+    }
+    return;
+  }
+  if(msg.type==='timings'){timings=msg;if($('#scan-ms'))$('#scan-ms').textContent=measurementText();return;}
   if(msg.type==='profile')importProfile(msg.json);
   if(msg.type==='state'){
     update={...update,...msg};

@@ -32,7 +32,7 @@ namespace AramVn {
     public List<object> Inhibitors = new List<object>();
   }
 
-  static class LiveClient {
+  static partial class LiveClient {
     static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 8000000 };
     static readonly HashSet<int> ValidSpells = new HashSet<int> { 1, 3, 4, 6, 7, 11, 12, 13, 14, 21, 30, 31, 32, 39 };
     static readonly Regex SafeCode = new Regex("^[A-Za-z0-9]{1,32}$");

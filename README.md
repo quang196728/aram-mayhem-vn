@@ -6,6 +6,24 @@ Trợ lý tiếng Việt cho chế độ ARAM Hỗn Loạn trong Liên Minh Huy�
 
 ![Giao diện trợ lý với Yasuo](docs/giao-dien.png)
 
+## Dùng nhanh trên máy quán net
+
+Mở **Cài đặt → Thiết lập nhanh** để bật tự quét, kết nối LoL và khóa bảng thu gọn vào góc trên phải. Cấu hình này tắt tự đặt phép, phím lưu mẫu lỗi, âm báo tướng yêu thích và tự thoát. Đặt LoL ở chế độ Không viền hoặc Cửa sổ. Có thể đổi chu kỳ quét giữa 40, 60 và 120 ms. Giữ Shift để hiện chi tiết trên nhãn. Cài đặt có lựa chọn giữ phím mở bảng thay cho chế độ bật/tắt mặc định.
+
+**Xuất cấu hình** lưu tướng yêu thích, bộ đồ đã chọn, nhóm thống kê và tùy chọn hiển thị vào tệp JSON. Chọn **Nhập cấu hình** trên máy khác. Thao tác này không khôi phục lịch sử, ảnh, thông tin tài khoản hoặc tự kích hoạt chức năng quét ảnh. Tắt chế độ khóa vị trí trước khi kéo bảng. Nên giữ mặc định tắt tự thoát nếu kết nối không ổn định.
+
+![Thiết lập nhanh](docs/quan-net.png)
+
+## Lịch sử theo Riot ID
+
+Mở tab **Lịch sử** khi đăng nhập League Client. Ứng dụng đọc tài khoản hiện tại qua [LCU](https://lcu.kebs.dev/), hiển thị Riot ID nếu có tên và TAG, đối chiếu người chơi theo PUUID hoặc mã người chơi do client trả về và loại bản ghi trùng mã trận. Chỉ lấy các trận Hỗn Loạn trong tối đa 20 trận gần nhất của tài khoản đang đăng nhập. Xem KDA, sát thương lên tướng, lính, bộ đồ, lõi và lọc theo tướng hoặc kết quả. Trận chưa rõ kết quả không được tính vào tỉ lệ thắng. Để theo dõi thêm trận, đồng bộ lại sau mỗi buổi chơi.
+
+- Tải khi mở tab hoặc nhấn **Đồng bộ**, tạm hoãn trong sảnh chọn tướng và trong trận. Nếu client chưa có dữ liệu, mở lại tab khi kết thúc trận. Một số bản client có thể không trả lịch sử, thông tin lõi hoặc đầy đủ trang bị.
+- Mặc định giữ trong RAM trong phiên hiện tại. Để lưu tối đa 100 trận, chọn **Lưu trên máy này** trên máy cá nhân. Chọn **Xóa bản lưu trên máy** để bỏ bản cục bộ của tài khoản hiện tại. Hành động này không ảnh hưởng đến lịch sử trong League Client.
+- Tệp cấu hình không chứa dữ liệu trận. Bản lưu dùng khóa riêng cho mỗi tài khoản, không lưu Riot ID dạng chữ, không gửi lịch sử tới máy chủ ngoài. Bản lưu trên máy không được mã hóa. Hãy đóng ứng dụng sau khi dùng máy chung.
+
+![Lịch sử minh họa bằng dữ liệu giả lập](docs/lich-su.png)
+
 ## Bắt đầu
 
 1. Trên Windows 10 hoặc 11 x64, chạy `ARAM-Mayhem-VN.exe`. Nếu dùng ZIP, giải nén **toàn bộ** rồi mở file cùng tên ở thư mục ngoài cùng. Ứng dụng dùng [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) và .NET Framework 4.8. Bộ phát hành đã kèm Python cho trình cập nhật.
@@ -39,7 +57,7 @@ Trợ lý tiếng Việt cho chế độ ARAM Hỗn Loạn trong Liên Minh Huy�
 
 ### Đổi tướng ngay trên lớp phủ
 
-Ở sảnh, tab **Sảnh** hiển thị **Đội đã chọn** (viền vàng là bạn) và **Ghế chờ**. Viền xanh đánh dấu tối đa ba tướng có thứ hạng cao nhất đang chờ. Khi client đổi thứ tự gửi dữ liệu, mỗi tướng vẫn ở nguyên ô. Bấm tướng có chữ **Đổi** để gửi yêu cầu. Đồng đội có thể đã lấy tướng trước khi yêu cầu đến client. Nhấn **Alt + F10** nếu cần tắt chế độ nhấp xuyên.
+Rê chuột lên một ô tướng để xem so sánh với tướng đang cầm, hai lõi và ba món đầu. Tướng được yêu thích có dấu sao. Có thể bật âm báo và thu gọn ô trong Cài đặt. Ở sảnh, tab **Sảnh** hiển thị **Đội đã chọn** (viền vàng là bạn) và **Ghế chờ**. Viền xanh đánh dấu tối đa ba tướng có thứ hạng cao nhất đang chờ. Khi client đổi thứ tự gửi dữ liệu, mỗi tướng vẫn ở nguyên ô. Bấm tướng có chữ **Đổi** để gửi yêu cầu. Đồng đội có thể đã lấy tướng trước khi yêu cầu đến client. Nhấn **Alt + F10** nếu cần tắt chế độ nhấp xuyên.
 
 ![Đội đã chọn và ghế chờ trong sảnh giả lập](docs/sanh-chon-tuong.png)
 
@@ -47,11 +65,13 @@ Trợ lý tiếng Việt cho chế độ ARAM Hỗn Loạn trong Liên Minh Huy�
 
 ### Xem trang bị và lõi cường hóa kỹ năng
 
-Trong trận, **Alt + F8** mở hoặc ẩn bảng. Tab **Lên đồ** có nút chuyển bộ trang bị, thứ tự mua, tỉ lệ thắng, giày, phép, nâng chiêu và đồ khắc chế. Chọn **Xuất bộ** để xuất đúng bộ đang xem. Nhấn vào từng món để đọc chi tiết.
+Trong trận, **Alt + F8** mở hoặc ẩn bảng. Sau khi quét, nhấn tên trong **Đã chọn lõi nào?** để xác nhận lựa chọn. Công cụ không tự chọn lõi trong game. Chỉ báo combo dựa trên danh mục và lõi do bạn xác nhận. Chỉ báo này không sửa tỉ lệ thắng hoặc tier.
+
+Khi [Live Client Data](https://developer.riotgames.com/docs/lol#game-client-api_live-client-data-api) cung cấp túi đồ và vàng, bảng đánh dấu món đã mua và gợi ý món hoặc thành phần tiếp theo. Giá là ước tính theo dữ liệu tĩnh, có thể khác giá trong trận. Tool ghi nhớ bộ theo từng tướng. Nhấn **Gọn** để rút ngắn bảng. Tab **Lên đồ** có nút chuyển bộ trang bị, thứ tự mua, tỉ lệ thắng, giày, phép, nâng chiêu và đồ khắc chế. Chọn **Xuất bộ** để xuất đúng bộ đang xem. Nhấn vào từng món để đọc chi tiết.
 
 ![Bộ trang bị trong trận giả lập](docs/len-do.png)
 
-Ở **Lõi → Q W E R**, các lõi có chiêu cố định nằm cạnh tên chiêu tương ứng. Ví dụ HEAVY cường hóa Q, POWER cường hóa W, THRASH cường hóa E, DOOM cường hóa R. Các lõi có thể cường hóa những chiêu khác nhau nằm ở phần bên dưới khi tướng có dữ liệu. Xếp bậc theo thứ hạng so với các lõi cùng độ hiếm trên chính tướng đó. Bậc S, A, B, C lần lượt đến các mốc 10%, 30%, 60%, 85% và phần còn lại là D. Nếu thiếu số liệu của cả tướng, bảng ghi **Thiếu mẫu**. Nhấn vào một dòng để xem các nhóm người chơi và số trận.
+Ở **Lõi → Q W E R**, các lõi có chiêu cố định nằm cạnh tên chiêu tương ứng. Ví dụ HEAVY cường hóa Q, POWER cường hóa W, THRASH cường hóa E, DOOM cường hóa R. Các lõi có thể cường hóa những chiêu khác nhau nằm ở phần bên dưới khi tướng có dữ liệu. Khi một thẻ trong trận hiển thị hình kỹ năng của chính tướng, ứng dụng có thể đối chiếu hình để hiển thị phím tương ứng sau khi xác định được tên lõi. Hình chiêu đơn lẻ không xác định được tên lõi. Xếp bậc theo thứ hạng so với các lõi cùng độ hiếm trên chính tướng đó. Bậc S, A, B, C lần lượt đến các mốc 10%, 30%, 60%, 85% và phần còn lại là D. Nếu thiếu số liệu của cả tướng, bảng ghi **Thiếu mẫu**. Nhấn vào một dòng để xem các nhóm người chơi và số trận.
 
 ![Các lõi kỹ năng của Yasuo](docs/loi-ky-nang.png)
 
@@ -65,7 +85,7 @@ Khi hiện 3 hoặc 4 lựa chọn, nếu chưa bật tự quét, bấm **Alt + 
 | Nhãn và bảng | Hiện nhãn kèm bảng so sánh. Kéo bảng sang góc khác nếu che thẻ. |
 | Chỉ bảng | Xem thông tin trong cửa sổ nhỏ. |
 
-Tự quét ảnh mặc định tắt. Bật từ thanh chính hoặc **Cài đặt → Tự nhận diện thẻ lõi**. Khi cửa sổ trận đấu ở phía trước, ứng dụng đặt chu kỳ kiểm tra 60 ms, chỉ xử lý vùng trên chứa thẻ và bỏ qua các khung giống nhau. Đây là chu kỳ mục tiêu. Tổng thời gian còn phụ thuộc vào tải máy, thao tác chụp, nhận diện và hiển thị. Khi phải đọc tên, các nhãn đã rõ vẫn xuất hiện trước. Kết quả đọc chậm của lượt cũ được bỏ qua khi có lượt mới. Đổi ba phím tắt ở **Cài đặt → Phím tắt** với Alt và một phím từ F5 đến F11. Khi so sánh thủ công, thêm ba lõi rồi bấm **Thêm lõi thứ tư** nếu cần.
+Tự quét ảnh mặc định tắt. Bật từ thanh chính hoặc **Cài đặt → Tự nhận diện thẻ lõi**. Khi cửa sổ trận đấu ở phía trước, ứng dụng đặt chu kỳ kiểm tra mặc định 60 ms, chỉ xử lý vùng trên chứa thẻ và bỏ qua các khung giống nhau. Đây là chu kỳ mục tiêu. Tổng thời gian còn phụ thuộc vào tải máy, thao tác chụp, nhận diện và hiển thị. Khi phải đọc tên, các nhãn đã rõ vẫn xuất hiện trước. Kết quả đọc chậm của lượt cũ được bỏ qua khi có lượt mới. Đổi ba phím tắt ở **Cài đặt → Phím tắt** với Alt và một phím từ F5 đến F11. Khi so sánh thủ công, thêm ba lõi rồi bấm **Thêm lõi thứ tư** nếu cần.
 
 ![Ví dụ so sánh bốn lựa chọn trong khung thử nghiệm](docs/so-sanh-4-loi.png)
 
@@ -85,7 +105,7 @@ Mặc định kiểm tra lúc mở và mỗi **3 giờ** khi ứng dụng đang 
 
 ## Dữ liệu
 
-Bản 2.3.0 đi kèm dữ liệu **26.24**, gồm 173 tướng, 239 lõi, 425 combo đã lọc và 64.451.257 trận trong mẫu TQ. Mã dữ liệu của client là 16.24.1. Số lượng có thể đổi theo đợt cập nhật.
+Bản 3.0.0 đi kèm dữ liệu **26.24**, gồm 173 tướng, 239 lõi, 425 combo đã lọc và 64.451.257 trận trong mẫu TQ. Mã dữ liệu của client là 16.24.1. Số lượng có thể đổi theo đợt cập nhật.
 
 - Dữ liệu từ [arammayhem.com](https://arammayhem.com/data/) theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Dùng tỉ lệ chọn chung của lõi và danh mục combo. Đã ghép tên tiếng Việt và lọc các combo thiếu lõi.
 - [czgreat/aramhex-data](https://github.com/czgreat/aramhex-data) theo [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Dùng cho mục đích **phi thương mại**. Tỉ lệ thắng, tỉ lệ chọn và xếp hạng tướng, số trận và số trận thắng của lõi, phép bổ trợ và trang bị lấy từ một mẫu máy chủ Trung Quốc. Kết quả có thể khác máy chủ Việt Nam. Nhóm người chơi do nguồn ước tính, không phải bậc xếp hạng Riot.
@@ -112,7 +132,7 @@ python tools/package_windows.py
 
 Bộ kiểm tra giao diện có cả khung thẻ tổng hợp dùng biểu tượng hiện có. Lệnh `npm.cmd run bench` đo thời gian xử lý lần đầu, trung vị và phân vị 95 trong Chrome. Có thể truyền đường dẫn đến `bin/app` của bản cũ để so sánh. Bài thử ba thẻ và nhận diện sảnh qua ảnh dùng thêm các ảnh mẫu cục bộ `.cache/shot-yasuo.webp` và `.cache/shot-champ.webp` nếu có.
 
-Bản Windows hỗ trợ `ARAM-Mayhem-VN.exe --self-test`. Đọc `%LOCALAPPDATA%\ARAMMayhemVN\test.log` để xem thời gian từ gói chọn tướng giả lập đến bố cục WebView2 và từ ảnh trong RAM đến khi đặt nhãn. Bài đo này loại trừ thời gian chờ LoL, chụp màn hình, OCR và làm tươi màn hình. Muốn xem số đo trong trận, tạo tệp trống `%LOCALAPPDATA%\ARAMMayhemVN\debug.txt` trước khi mở công cụ, rồi tìm dòng `Capture to` trong `app.log`. Dòng này tính từ lúc bắt đầu quét tới khi đặt nhãn. Xóa tệp `debug.txt` và mở lại để tắt ghi chẩn đoán.
+Bản Windows hỗ trợ `ARAM-Mayhem-VN.exe --self-test`. Đọc `%LOCALAPPDATA%\ARAMMayhemVN\test.log` để xem thời gian từ gói chọn tướng giả lập đến bố cục WebView2 và từ ảnh trong RAM đến khi đặt nhãn. Bài đo này loại trừ thời gian chờ LoL, chụp màn hình, Windows OCR và làm tươi màn hình. Có bài thử riêng cho bộ đọc ngoại tuyến. Mở Cài đặt để xem trung vị và phân vị 95 tính từ lúc bắt đầu chụp tới khi đặt nhãn trong tối đa 60 lần tự quét có kết quả gần nhất. Để ghi chi tiết, tạo tệp trống `%LOCALAPPDATA%\ARAMMayhemVN\debug.txt` trước khi mở công cụ, rồi tìm dòng `Capture to` trong `app.log`. Dòng này tính từ lúc bắt đầu quét tới khi đặt nhãn. Xóa tệp `debug.txt` và mở lại để tắt ghi chẩn đoán.
 
 Có thể tắt Windows OCR riêng trong Cài đặt. Bộ đọc tích hợp nằm trong `app/title-model.js` và `app/title-reader.js`. Để huấn luyện lại sau khi cập nhật danh mục, dùng `python tools/train_titles.py` với PyTorch CPU, NumPy và Chrome sau khi tạo dữ liệu. `tools/title-samples.cjs` chỉ tạo mẫu chữ tổng hợp từ danh mục. Người dùng bản EXE không cần cài các công cụ huấn luyện.
 

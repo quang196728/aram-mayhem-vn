@@ -1,5 +1,11 @@
 # Lịch sử phát hành
 
+## 3.0.0
+
+- Đồng bộ lịch sử Hỗn Loạn theo tài khoản League Client, hiển thị Riot ID và loại trùng theo mã trận. Cho phép lưu tối đa 100 trận trên máy cá nhân.
+- Xem thống kê theo tướng, kết quả, KDA, sát thương, bộ đồ và tỉ lệ thắng với lõi đã chọn. Giữ lịch sử trong phiên theo mặc định.
+- Bổ sung số đo thời gian từ lúc chụp đến khi đặt nhãn trong Cài đặt. Hỗ trợ nhận diện chiêu cường hóa từ hình Q/W/E/R của tướng sau khi đọc tên lõi.
+
 ## 2.7.0
 
 - Thiết lập nhanh, chọn chu kỳ quét 40/60/120 ms, góc riêng cho sảnh, khóa vị trí, giữ phím để xem và tự thoát sau khi mất kết nối.

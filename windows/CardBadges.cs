@@ -30,6 +30,7 @@ namespace AramVn {
   }
   public class CardPacket {
     public int frame;
+    public bool preview;
     public string version;
     public CardInfo[] cards;
   }
@@ -143,6 +144,14 @@ namespace AramVn {
   }
 
   partial class Main {
+    readonly Queue<int> latencies=new Queue<int>();
+    int lastMeasured;
+    bool automaticCapture;
+    void ReportLatency(Surface to){
+      var times=latencies.OrderBy(t=>t).ToArray();
+      int n=times.Length;
+      to.Send(new{type="timings",count=n,median=n==0?0:times[n/2],p95=n==0?0:times[(int)Math.Ceiling(n*.95)-1]});
+    }
     readonly List<CardBadge> badges=new List<CardBadge>();
     readonly Timer badgeTimer=new Timer{Interval=180};
     Rectangle capturedArea;
@@ -184,7 +193,12 @@ namespace AramVn {
         }
         noCards=0;
         badgeExpiry=DateTime.UtcNow.AddSeconds(options.detect?4:9);
-        if(Program.Test&&probeDone!=null)probeDone.TrySetResult("cards"+bounds.Length);
+        if(!packet.preview&&automaticCapture&&lastMeasured!=packet.frame){
+          lastMeasured=packet.frame;
+          latencies.Enqueue((int)captureClock.ElapsedMilliseconds);
+          while(latencies.Count>60)latencies.Dequeue();
+        }
+        if(Program.Test&&probeDone!=null)probeDone.TrySetResult("cards"+bounds.Length+" "+string.Join(",",packet.cards.Select(c=>c.name)));
         else badgeTimer.Start();
         if(debugMode)Program.Log("Capture to "+packet.cards.Length+" labels "+captureClock.ElapsedMilliseconds+" ms / "+area.Width+"x"+area.Height);
       }catch(Exception ex){ClearBadges();if(debugMode)Program.Log("Card labels: "+ex.Message);}

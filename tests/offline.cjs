@@ -29,9 +29,14 @@ const ids=['2054','2055','2062','2072','3060'];
     const images={};
     for(const id of [...skills,'1058','1080','1333','3048','1034'])
       images[id]='data:image/png;base64,'+fs.readFileSync(path.join(root,'art',version,'augments',id+'.png')).toString('base64');
+    const spell=await p.evaluate(()=>ARAM.champions['22'].skills.W);
+    images.skillSheet='data:image/png;base64,'+fs.readFileSync(path.join(root,'art',version,'spells',spell.file)).toString('base64');
     await p.evaluate(async images=>{
       const imgs={};
       await Promise.all(Object.entries(images).map(async ([id,src])=>{const img=new Image();img.src=src;await img.decode();imgs[id]=img;}));
+      const spell=ARAM.champions['22'].skills.W;
+      const wIcon=document.createElement('canvas');wIcon.width=wIcon.height=48;
+      wIcon.getContext('2d').drawImage(imgs.skillSheet,spell.x,spell.y,48,48,0,0,48,48);imgs.W=wIcon;
       window.draw=(keys,names=[],font='Georgia',height=810,scale=1)=>{
         const c=document.createElement('canvas');
         const w=c.width=Math.round(height*16/9);c.height=Math.ceil(height*.62);
@@ -88,6 +93,14 @@ const ids=['2054','2055','2062','2072','3060'];
     for(const [id,lang,seen,tier] of basic){
       assert.equal(seen,id,lang+' '+id);assert.match(tier,/^[SABCD]$/);
     }
+    const spellRead=await p.evaluate(async()=>{
+      pick('22');
+      const src=draw(['1058','W','1333'],['','Phân Chia Kỹ Năng','']);
+      const rec=await scan(42,src);
+      const second=rec.at(-1)?.cards[1];
+      return [second?.id,second?.slot,second?.grade];
+    });
+    assert.deepEqual(spellRead,['2072','W','A']);
     const sample=await p.evaluate(async skills=>{
       const ms=[],wrong=[],skip=[];
       let hit=0;

@@ -92,6 +92,34 @@ namespace AramVn {
           }
           Report("bitmap to "+count+" labels",samples);
         }
+        // Windows OCR is off. Here only the title changes, including a frame
+        // with no legible title. The two ability augments have identical art.
+        overlay.Send(new{type="endHand"});
+        samples.Clear();
+        foreach(string expected in new[]{"Bắn Liên Hoàn","","Phân Chia Kỹ Năng","Bắn Liên Hoàn","Phân Chia Kỹ Năng"}){
+          using(var g=Graphics.FromImage(bmp))
+          using(var bg=new SolidBrush(Color.FromArgb(2,16,18)))
+          using(var font=new Font("Georgia",17,FontStyle.Bold,GraphicsUnit.Pixel))
+          using(var fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center}){
+            g.Clear(Color.FromArgb(9,10,27));
+            g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            int center=443;
+            foreach(string key in new[]{"1058","2055","1333"}){
+              g.FillRectangle(bg,center-116,145,232,345);
+              g.FillRectangle(Brushes.White,center-111,145,222,11);
+              using(var image=Image.FromFile(Path.Combine(Program.Root,"app","art",version,"augments",key+".png")))
+                g.DrawImage(image,center-60,173,121,121);
+              center+=277;
+            }
+            g.DrawString(expected,font,Brushes.White,new RectangleF(610,317,220,32),fmt);
+          }
+          samples.Add(await Measure(expected==""?",,":expected,()=>{
+            var frame=grabber.Encode(bmp,capturedArea,true);
+            if(frame==null||frame.Same)throw new Exception("Title-only change was skipped");
+            overlay.Send(new{type="capture",frame=++captureFrame,value=frame.Image,fraction=frame.Fraction,scene="game",automatic=true});
+          }));
+        }
+        Report("offline same-icon reroll",samples);
       }
       ClearBadges();
       ShowFloat();

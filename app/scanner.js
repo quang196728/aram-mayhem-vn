@@ -46,6 +46,17 @@ globalThis.MayhemScanner = (() => {
     return normalize(Float32Array.from(out));
   }
   async function makeBank(group,files){
+    if(group==='spells'){
+      const sheets=new Map(),ctx=canvas(20,20),rows=[];
+      for(const hero of Object.values(ARAM.champions)){
+        for(const [key,spell] of Object.entries(hero.skills)){
+          if(!sheets.has(spell.file))sheets.set(spell.file,await loadImage('art/'+ARAM.version+'/spells/'+spell.file));
+          const v=vector(ctx,sheets.get(spell.file),spell.x,spell.y,48,48,false);
+          if(v)rows.push({id:hero.code+':'+key,v});
+        }
+      }
+      return rows;
+    }
     const color=group==='portraits';
     const ids=files?files.map(row=>row[0]):Object.keys(color?ARAM.champions:ARAM.augments);
     const urls=files&&Object.fromEntries(files);
@@ -302,6 +313,16 @@ globalThis.MayhemScanner = (() => {
     const min=sameIcon?(supported ? .92:.97):isSpell&&supported ? .987:.999;
     return guess.confidence>=min?guess.id:null;
   }
+  async function spellKeys(pic,hero,ambiguous){
+    if(!hero?.code)return;
+    const uncertainArt=ambiguous.filter(r=>r.score<.87&&r.confirmed&&ARAM.augments[r.id].ability&&!ARAM.augments[r.id].slot);
+    if(!uncertainArt.length)return;
+    const icons=(await bank('spells')).filter(t=>t.id.startsWith(hero.code+':'));
+    for(const r of uncertainArt){
+      const [first,other]=match(icons,pic,r.cx,r.cy,r.step*.437);
+      if(first?.[1]>=.86&&first[1]-(other?.[1]||0)>=.09)r.key=first[0].split(':')[1];
+    }
+  }
   function confirm(r,id){
     r.id=id;r.confirmed=true;
     if(!r.ties.includes(id))r.ties=[id,...r.ties];
@@ -368,7 +389,7 @@ globalThis.MayhemScanner = (() => {
           if(auto&&!r.confirmed&&r.score<.76)continue;
           used.add(r.id);
           slots.push({index:r.index,id:r.id,x:r.cx/pic.width,y:r.cy/pic.height,step:r.step/pic.width,
-            uncertain:r.ties.length>1&&!r.confirmed,ocr:!!r.confirmed,score:r.score,choices:r.ties,title:r.crop||''});
+            uncertain:r.ties.length>1&&!r.confirmed,ocr:!!r.confirmed,score:r.score,choices:r.ties,title:r.crop||'',key:r.key||''});
           if(r.ties.length>1)alternatives[r.id]=r.ties;
         }
         const result=slots.map(r=>r.id);
@@ -393,6 +414,8 @@ globalThis.MayhemScanner = (() => {
           });
         }
       }
+      // A spell picture identifies the key only after its upgrade name is known.
+      if(ambiguous.length)await spellKeys(pic,hero,ambiguous).catch(()=>{});
       const result=resultForCards();
       const confirmed=result.slots.filter(s=>!s.uncertain&&(s.ocr||s.score>=.79));
       if(auto&&(confirmed.length<2||result.length<layout.n-1))return Object.assign([],{ambiguous:ambiguous.length>0});

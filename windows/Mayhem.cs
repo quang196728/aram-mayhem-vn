@@ -406,6 +406,8 @@ namespace AramVn {
         }
         return;
       }
+      if(msg=="timings"){ReportLatency(from);return;}
+      if(from==this&&msg.StartsWith("history:")){HistoryMessage(msg.Substring(8));return;}
       if(PreferencesMessage(msg,from))return;
       if(msg.StartsWith("hotkey:")&&!Program.Test){ChangeShortcut(msg,from);return;}
       if(msg.StartsWith("titles:")){RecognizeTitles(msg.Substring(7),from);return;}
@@ -485,7 +487,7 @@ namespace AramVn {
       if(msg=="lcu:1"||msg=="lcu:0"){
         options.lcu=msg=="lcu:1";
         if(!options.lcu){
-          lcuConnected=false;liveConnected=false;phase="";lastLiveDigest="";
+          ForgetPlayer();lcuConnected=false;liveConnected=false;phase="";lastLiveDigest="";
           if(autoPopup)HideFloat(false);
           var reset=new{type="live",phase="None",source="off"};
           hasRoster=false;latestLive=reset;overlay.Send(reset);Send(reset);
@@ -570,6 +572,7 @@ namespace AramVn {
     }
     void Tick(){
       CheckClientExit();if(closing)return;
+      CheckHistory();
       if(DateTime.UtcNow>=next&&!checking&&!InMatchPhase())CheckUpdates();
       if(pendingUpdateReload&&!InMatchPhase()){
         pendingUpdateReload=false;
@@ -671,6 +674,9 @@ namespace AramVn {
       bool stateChanged=forceState||snap.LcuConnected!=lcuConnected||snap.LiveConnected!=liveConnected||snap.Phase!=phase||snap.GameMode!=gameMode;
       lcuConnected=snap.LcuConnected;liveConnected=snap.LiveConnected;phase=snap.Phase;gameMode=snap.GameMode;gameTime=snap.GameTime;
       if(stateChanged){
+        if(!lcuConnected&&accountKey!="")ForgetPlayer();
+        if(InMatchPhase()){historyRevision++;nextHistory=DateTime.MinValue;}
+        if(!InMatchPhase())nextAccount=DateTime.MinValue;
         if(options.lobbyCorner!="same")ApplyOverlayLayout(false);
         if(debugMode)Program.Log("Live state lcu="+lcuConnected+" live="+liveConnected+" phase="+phase+" mode="+gameMode);
         State();
@@ -735,7 +741,7 @@ namespace AramVn {
         if(!auto&&scene=="lobby")ShowFloat();
         if(image==null){Miss();return;}
         if(image.Same)return;
-        captureClock=clock;
+        automaticCapture=auto;captureClock=clock;
         capturedArea=r;
         sentFrameAt=DateTime.UtcNow;
         awaitingFrame=++captureFrame;
@@ -797,6 +803,7 @@ namespace AramVn {
     }
     async Task SelfTest(){
       TestCardBadges();
+      TestMatchHistory();
       var samplePlayer=new {riotId="Local",team="ORDER",championName="Yasuo",isDead=true,items=new[]{new{itemID=3032}}};
       var testSnap=new LiveSnapshot();
       LiveClient.ParseAllGameDataJson(Program.Json.Serialize(new{activePlayer=new{riotId="Local",currentGold=351.75},

@@ -25,7 +25,7 @@ server.listen(0,'127.0.0.1',async()=>{
     }
     const data=await p.evaluate(async ref=>{
       const result=ref?{patch:ref.patch}:{version:ARAM.version};
-      for(const group of ref?['excluded']:['augments','portraits']){
+      for(const group of ref?['excluded']:['augments','portraits','spells']){
         const rows=await MayhemScanner.makeBank(group,ref?.files);
         result[group]=rows.map(({id,v})=>{
           const scale=125/Math.max(...v.map(Math.abs));
