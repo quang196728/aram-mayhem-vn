@@ -77,7 +77,8 @@ const path=require('node:path');
           if(window.pauseOCR&&i===0){
             // Distinct title pixels prevent reusing an earlier cached reading.
             ctx.font='bold 15px sans-serif';ctx.fillStyle='white';ctx.textAlign='center';
-            ctx.fillText('Bầy Ong Nảy Bật',x,top+dx*.7);
+            // A legible known title now resolves offline before the OS request.
+            ctx.fillText('??? ?? ?????',x,top+dx*.7);
           }
         });
         return box.toDataURL('image/jpeg',.90);

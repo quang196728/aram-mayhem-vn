@@ -520,7 +520,7 @@ function augDetails(id){
 let unresolved=new Set();
 function saveSelections(ids) {
   unresolved=ids.slots?new Set(ids.slots.filter(s=>s.uncertain).map(s=>s.id)):new Set([...unresolved].filter(id=>ids.includes(id)));
-  selected=[...new Set(ids)].filter(k=>A[k]).slice(0,4); save('compare',selected);
+  selected=[...new Set(ids)].filter(k=>A[k]).slice(0,4); save('compare',selected.filter(id=>!unresolved.has(id)));
   if($('#columns')) $('#columns').innerHTML=columns();
 }
 function adviceFor(result) {
@@ -608,8 +608,11 @@ function preferences() {
       <div class="setting"><b>Tự nhận diện thẻ lõi</b>${select('auto',{'0':'Tắt','1':'Bật'},update.detect?'1':'0','Tự nhận diện')}</div>
       <div class="setting"><b>Số liệu trên thẻ</b>${select('cards',{smart:'Gọn trong trận',both:'Nhãn và bảng',panel:'Chỉ bảng'},update.cards||'smart','Số liệu trên thẻ')}</div>
       <p class="muted">Chế độ gọn tự hiện nhãn ngay dưới biểu tượng từng lõi. Quét thủ công để mở thêm bảng so sánh. Nhãn luôn cho phép nhấp xuyên và ẩn khi rời game.</p>
-      <div class="setting"><b>Đọc tên lõi trùng biểu tượng</b>${select('ocr',{'1':'Bật','0':'Tắt'},update.ocr===false?'0':'1','OCR trên máy')}</div>
-      <p class="muted">${update.ocrLanguages?'Windows OCR · '+esc(update.ocrLanguages)+'. Đọc vùng tên khi biểu tượng bị che, trùng hoặc khó nhận diện.':'Máy chưa có bộ nhận dạng phù hợp. Bạn có thể chọn lại tên thủ công.'}</p>
+      <div class="setting"><b>Bổ sung Windows OCR</b>${select('ocr',{'1':'Bật','0':'Tắt'},update.ocr===false?'0':'1','OCR trên máy')}</div>
+      <p class="muted">Bộ đọc tên Việt và Anh tích hợp chạy ngoại tuyến. ${update.ocrLanguages?'Windows OCR có thể hỗ trợ khi chưa rõ tên ('+esc(update.ocrLanguages)+').':'Máy này dùng bộ đọc tích hợp.'} Dùng ${hotkey(1)} để sửa tên.</p>
+      <div class="setting"><b>Phím lưu mẫu lỗi</b>${select('examples',{'0':'Tắt','1':'Bật'},update.examples?'1':'0','Phím lưu mẫu lỗi')}</div>
+      <p class="muted">Khi bật, nhấn Alt + Shift + F9 trong trận để lưu vùng biểu tượng và tên thẻ trên máy. Ảnh có thể chứa lớp phủ. Hãy xóa ảnh trước khi rời máy dùng chung.</p>
+      <button class="btn" data-act="examples">Mở thư mục mẫu lỗi</button>
       <div class="setting"><b>Tự ẩn khi Alt+Tab</b>${select('auto-hide',{'1':'Bật','0':'Tắt'},update.autoHide?'1':'0','Tự ẩn khi mất focus')}</div>
       <div class="setting"><b>Thu gọn xuống khay khi đóng</b>${select('tray',{'0':'Tắt','1':'Bật'},update.minimizeToTray?'1':'0','Thu gọn khay hệ thống')}</div>
       <div class="setting"><b>Kích thước lớp phủ</b>${select('ov-size',{sm:'Gọn (340×500)',md:'Vừa (390×625)',lg:'Lớn (440×720)'},update.overlaySize||'md','Kích thước lớp phủ')}</div>
@@ -691,6 +694,20 @@ let handState=null, pendingChange=null, manualChoices=new Map();
 function clearHand(){
   handState=null;pendingChange=null;manualChoices.clear();lastRecognition='';lastSeen=0;
 }
+// Match the observed title, not just the icon. A manual correction also expires
+// on a title change. Preserve small JPEG noise around the same printed strokes.
+function sameTitle(s,ref){
+  if(!s.title||!ref?.title)return false;
+  if(s.title===ref.title)return true;
+  const a=atob(s.title),b=atob(ref.title);
+  let ink=0,diff=0;
+  for(let i=0;i<a.length;i+=3){
+    const l=a.charCodeAt(i)<150,r=b.charCodeAt(i)<150;
+    if(l||r)ink++;
+    if(l!==r)diff++;
+  }
+  return ink>40&&diff/ink<.12;
+}
 function stableHand(ids,frame,fraction){
   const now=performance.now(),scope=heroId+'|'+band+'|'+ids.total;
   const before=handState?.scope===scope&&now-handState.time<2000?handState:null;
@@ -701,20 +718,27 @@ function stableHand(ids,frame,fraction){
     if(!ref||Math.abs(s.x-ref.x)>.016||Math.abs(s.y-ref.y)>.024||Math.abs(s.step-ref.step)>.015)continue;
     s.x=ref.x;s.y=ref.y;s.step=ref.step;
     const choice=manualChoices.get(s.index);
-    if(choice&&s.choices.includes(choice)&&!s.ocr){
+    const unchanged=sameTitle(s,ref);
+    if(!unchanged)manualChoices.delete(s.index);
+    if(choice&&unchanged&&s.choices.includes(choice)){
       s.id=ids[i]=choice;s.uncertain=false;
-    }else if(s.uncertain&&!ref.uncertain&&s.choices.includes(ref.id)){
+    }else if(unchanged&&s.uncertain&&!ref.uncertain&&s.choices.includes(ref.id)){
       s.id=ids[i]=ref.id;s.uncertain=false;s.ocr=ref.ocr;
     }
     if(s.choices.length>1)ids.alternatives[s.id]=s.choices;
   }
   if(new Set(ids).size!==ids.length)return null;
   const code=ids.slots.map(s=>s.index+'='+s.id).join(',');
-  const changes=prior.filter(p=>!ids.slots.some(s=>s.index===p.index&&s.id===p.id)).length;
-  if(before&&changes===1&&pendingChange!==code){
-    pendingChange=code;send('retry:'+frame);return null;
+  const changed=ids.slots.filter(s=>!prior.some(p=>s.index===p.index&&s.id===p.id));
+  // A confirmed new name on a shared icon is sufficient. For a single
+  // unverified icon replacement, mask just that badge until the next pulse.
+  if(before&&prior.length===ids.slots.length&&changed.length===1&&pendingChange!==code&&
+      !changed[0].ocr&&!changed[0].uncertain){
+    pendingChange=code;
+    changed[0].uncertain=true;
+    sendLabels(ids,frame,fraction,true);
+    send('retry:'+frame);return null;
   }
-  if(changes)manualChoices.clear();
   pendingChange=null;handState={scope,ids,frame,fraction,time:now};
   return ids;
 }
@@ -744,7 +768,9 @@ function scanCards(source,auto,frame,fraction=1){
   return MayhemScanner.recognize(source,hero,auto,
     crops=>readTitles(crops,frame?325:1550,()=>{
       if(frame&&frame!==latestFrame)return;
-      if(pending&&frame&&(!auto||!handState))sendLabels(pending,frame,fraction,true);
+      const changed=pending?.slots.some(s=>s.uncertain&&
+        !sameTitle(s,handState?.ids.slots.find(p=>p.index===s.index)));
+      if(pending&&frame&&(!auto||!handState||changed))sendLabels(pending,frame,fraction,true);
       // A reroll can arrive while the previous title is still being read.
       if(auto&&frame)send('next:'+frame);
     }),ids=>{pending=ids;});
@@ -764,6 +790,7 @@ async function scanImage(source,frame=0) {
     }
     if(!result.length) throw Error('Không nhận ra thẻ. Thử cắt sát cả nhóm thẻ hoặc nhập tên lõi.');
     alternatives=result.alternatives||{};
+    if(frame)clearHand();
     if(frame)handState={scope:heroId+'|'+band+'|'+result.total,ids:result,frame,fraction:1,time:performance.now()};
     saveSelections(result);
     sendLabels(result,frame);
@@ -948,7 +975,7 @@ async function processScene(msg){
       const ids=await scanCards(msg.value,true,msg.frame,msg.fraction);
       if(msg.frame!==latestFrame)return;
       if(ids.nonAugment){clearHand();send('notCards');return;}
-      if(ids.length<2){send('miss');return;}
+      if(ids.length<2){if(ids.ambiguous){clearHand();send('notCards');}else send('miss');return;}
       if(!stableHand(ids,msg.frame,msg.fraction))return;
       const code=heroId+':'+band+':'+update.cards+':'+ids.join('-')+':'+ids.slots.map(s=>+s.uncertain).join('');
       const labels=sendLabels(ids,msg.frame,msg.fraction);
@@ -1000,6 +1027,7 @@ const actions={
   'clear-held':()=>{held=[];save('held',[]);render();},
   'opacity-cycle':()=>native?send('cycleOpacity'):toast('Chỉ áp dụng cho cửa sổ lớp phủ Windows.'),
   'apply-spells':()=>{const s=spellOrder(hero.sums[0]);send('applySpells:'+s.join('+'));},
+  examples:()=>send('openExamples'),
   'export-items':exportItemSet,
   'swap-bench':id=>{if(native)send('swapBench:'+id);},
   restart:()=>send('restart'),
@@ -1057,6 +1085,7 @@ document.addEventListener('change',e=>{
     alternatives[v]=alternatives[old];saveSelections(selected.map(id=>id===old?v:id));comparison();return;
   }
   switch(e.target.id){
+    case 'examples':send('examples:'+v);break;
     case 'auto':send('auto:'+v);break;
     case 'lcu':send('lcu:'+v);break;
     case 'auto-lobby':send('autoLobby:'+v);break;

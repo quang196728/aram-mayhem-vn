@@ -9,8 +9,8 @@ namespace AramVn {
   sealed class FrameGrabber:IDisposable {
     Bitmap source,reduced;
     readonly MemoryStream encoded=new MemoryStream(256*1024);
-    readonly byte[] prior=new byte[4*2*10*10];
-    readonly byte[] signature=new byte[4*2*10*10];
+    readonly byte[] prior=new byte[4*(100+28*12)];
+    readonly byte[] signature=new byte[4*(100+28*12)];
     DateTime lastEncoded;
     Rectangle lastRegion;
     int lastCount,requestNext;
@@ -111,12 +111,16 @@ namespace AramVn {
       int k=0;
       for(int i=1-n;i<n;i+=2){
         int center=b.Width/2+i*step/2;
-        if(center<step*.38||center>=b.Width-step*.38||y+step*.72>=b.Height){lastCount=0;return false;}
-        for(int block=0;block<2;block++)for(int row=0;row<10;row++)for(int col=0;col<10;col++){
-          int xx=center+(int)((col-4.5)*step*(block==0 ? .039 : .078));
-          int yy=y+(int)(step*(block==0 ? .138+row*.031 : .63+row*.009));
-          var pixel=b.GetPixel(xx,yy);
-          signature[k++]=(byte)((pixel.R+pixel.G*2+pixel.B)/4);
+        if(center<step*.39||center>=b.Width-step*.39||y+step*.75>=b.Height){lastCount=0;return false;}
+        // Denser title sampling catches rerolls that retain the same icon.
+        for(int block=0;block<2;block++){
+          int rows=block==0?10:12, cols=block==0?10:28;
+          for(int row=0;row<rows;row++)for(int col=0;col<cols;col++){
+            int xx=center+(int)((col-(cols-1)*.5)*step*(block==0 ? .039:.028));
+            int yy=y+(int)(step*(block==0 ? .138+row*.031:.615+row*.011));
+            var pixel=b.GetPixel(xx,yy);
+            signature[k++]=(byte)((pixel.R+pixel.G*2+pixel.B)/4);
+          }
         }
       }
       if(lastCount==n&&lastRegion==r&&(now-lastEncoded).TotalMilliseconds<420){
@@ -126,6 +130,22 @@ namespace AramVn {
       }
       Array.Copy(signature,prior,k);lastCount=n;lastEncoded=now;lastRegion=r;
       return false;
+    }
+    // Invoked only by the dedicated opt-in shortcut while the game has focus.
+    internal static bool SaveExample(Rectangle r,string folder){
+      using(var bmp=new Bitmap(r.Width,(int)Math.Ceiling(r.Height*.7),PixelFormat.Format24bppRgb)){
+        Rectangle active;
+        if(Win.Scene(out active)!="game"||active!=r)return false;
+        using(var g=Graphics.FromImage(bmp))g.CopyFromScreen(r.Location,Point.Empty,bmp.Size,CopyPixelOperation.SourceCopy);
+        int y,n,d;
+        if(Win.Scene(out active)!="game"||active!=r||!FindTop(bmp,r.Height,out n,out y,out d))return false;
+        int width=Math.Min(r.Width,n*d),height=Math.Min(bmp.Height-y,(int)(d*.82));
+        var rect=new Rectangle((r.Width-width)/2,y,width,height);
+        Directory.CreateDirectory(folder);
+        string file=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+r.Width+"x"+r.Height+".png";
+        using(var crop=bmp.Clone(rect,bmp.PixelFormat))crop.Save(Path.Combine(folder,file),ImageFormat.Png);
+        return true;
+      }
     }
     public void Dispose(){
       if(source!=null)source.Dispose();

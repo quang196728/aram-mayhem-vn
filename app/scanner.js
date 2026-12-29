@@ -278,6 +278,34 @@ globalThis.MayhemScanner = (() => {
     results.sort((a,b)=>b.best-a.best);
     return results[0]?.best>=.66&&results[0].best-(results[1]?.best||0)>.12?results[0].id:null;
   }
+  // Reuse only exactly matching icon samples. A reroll can change the text
+  // without changing the icon, so every ambiguous slot still checks its title.
+  const lastIcons=new Map();
+  function matchCard(templates,pic,x,y,d,index){
+    const ctx=canvas(32,32),size=d*.437;
+    ctx.drawImage(pic,x-size/2,y-size/2,size,size,0,0,32,32);
+    const data=new Uint32Array(ctx.getImageData(0,0,32,32).data.buffer);
+    const ref=lastIcons.get(index);
+    if(ref&&ref.size===size&&data.every((v,i)=>ref.data[i]===v))return ref.matches;
+    const matches=match(templates,pic,x,y,size);
+    lastIcons.set(index,{size,data,matches});
+    return matches;
+  }
+  function localName(r,hero){
+    const guess=window.MayhemReader?.read(r.crop);
+    if(!guess)return null;
+    const sameIcon=r.ties.includes(guess.id);
+    const isSpell=ARAM.augments[guess.id].ability;
+    if(!sameIcon&&!r.weak&&r.score>=.87)return null;
+    // A known champion narrows the likely set but is not proof of identity.
+    const supported=hero?.augStats?.[guess.id];
+    const min=sameIcon?(supported ? .92:.97):isSpell&&supported ? .987:.999;
+    return guess.confidence>=min?guess.id:null;
+  }
+  function confirm(r,id){
+    r.id=id;r.confirmed=true;
+    if(!r.ties.includes(id))r.ties=[id,...r.ties];
+  }
   const layouts=new Map();
   let offerBank;
   async function offerTemplates(){
@@ -317,7 +345,7 @@ globalThis.MayhemScanner = (() => {
         const list=[];
         for(let i=0;i<n;i++){
           const cx=x+step*(i-(n-1)/2);
-          const matches=match(templates,pic,cx,y,step*.437);
+          const matches=matchCard(templates,pic,cx,y,step,i);
           const [id,score]=matches[0]||['',0];
           const negative=id.endsWith('.png')&&score>=.69;
           const weak=!ARAM.augments[id]||score<.71;
@@ -340,30 +368,34 @@ globalThis.MayhemScanner = (() => {
           if(auto&&!r.confirmed&&r.score<.76)continue;
           used.add(r.id);
           slots.push({index:r.index,id:r.id,x:r.cx/pic.width,y:r.cy/pic.height,step:r.step/pic.width,
-            uncertain:r.ties.length>1&&!r.confirmed,ocr:!!r.confirmed,score:r.score,choices:r.ties});
+            uncertain:r.ties.length>1&&!r.confirmed,ocr:!!r.confirmed,score:r.score,choices:r.ties,title:r.crop||''});
           if(r.ties.length>1)alternatives[r.id]=r.ties;
         }
         const result=slots.map(r=>r.id);
         return Object.assign(result,{total:layout.n,slots,alternatives});
       };
       if(ambiguous.length){
-        const quick=resultForCards();
-        if(preview&&quick.slots.filter(s=>!s.uncertain&&s.score>=.79).length>=2)preview(quick);
-        const crops=ambiguous.map(r=>titleCrop(pic,r.cx,r.cy,r.step));
-        const titles=readTitles?await readTitles(crops):[];
-        if(titles.some(words=>words.some(isShardTitle)))return excluded();
-        ambiguous.forEach((r,i)=>{
-          const words=titles[i]||[];
-          const chosen=nameForSlot(r,words,hero)||glyphChoice(crops[i],r.weak||r.score<.87?abilityIds:r.ties);
-          if(chosen){
-            r.id=chosen;r.confirmed=true;
-            if(!r.ties.includes(chosen))r.ties=[chosen,...r.ties];
-          }
-        });
+        const pending=[];
+        for(const r of ambiguous){
+          r.crop=titleCrop(pic,r.cx,r.cy,r.step);
+          const local=localName(r,hero);
+          if(local)confirm(r,local);
+          else pending.push(r);
+        }
+        if(pending.length){
+          const quick=resultForCards();
+          if(preview&&quick.slots.filter(s=>!s.uncertain&&s.score>=.79).length>=2)preview(quick);
+          const titles=readTitles?await readTitles(pending.map(r=>r.crop)):[];
+          if(titles.some(words=>words.some(isShardTitle)))return excluded();
+          pending.forEach((r,i)=>{
+            const chosen=nameForSlot(r,titles[i]||[],hero)||glyphChoice(r.crop,r.weak||r.score<.87?abilityIds:r.ties);
+            if(chosen)confirm(r,chosen);
+          });
+        }
       }
       const result=resultForCards();
       const confirmed=result.slots.filter(s=>!s.uncertain&&(s.ocr||s.score>=.79));
-      if(auto&&(confirmed.length<2||result.length<layout.n-1))return [];
+      if(auto&&(confirmed.length<2||result.length<layout.n-1))return Object.assign([],{ambiguous:ambiguous.length>0});
       if(!auto&&result.length<2)return [];
       if(auto&&result.length===layout.n){
         layouts.delete(key);layouts.set(key,layout);
@@ -403,6 +435,6 @@ globalThis.MayhemScanner = (() => {
       return best;
     }finally{pic.close?.();}
   }
-  const warmup=()=>Promise.all([offerTemplates(),bank('portraits')]);
+  const warmup=()=>Promise.all([offerTemplates(),bank('portraits'),window.MayhemReader?.prepare()]);
   return {recognize,champions,makeBank,locate,titleChoice,isShardTitle,warmup};
 })();

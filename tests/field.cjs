@@ -54,7 +54,8 @@ const root=process.argv[2]||'app';
           g.fillStyle='#ede5db';g.fillRect(cx-.4*d,t,.8*d,d*.04);
           if(imgs[id])g.drawImage(imgs[id],cx-.2185*d+offset,t+.1005*d,d*.437,d*.437);
           if(offset||names[i]){
-            g.font='bold 17px Georgia';g.fillStyle='white';g.textAlign='center';g.fillText(names[i]||'Skill '+offset,cx,t+.699*d);
+            g.font='bold 17px Georgia';g.fillStyle='white';g.textAlign='center';// Offsets 1 and 2 move the icon but keep identical lettering for the flicker test.
+            g.fillText(names[i]||'Skill '+(offset===2?1:offset),cx,t+.699*d);
           }
         });
         return c.toDataURL('image/jpeg',.86);

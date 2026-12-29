@@ -69,7 +69,9 @@ Tự quét ảnh mặc định tắt. Bật từ thanh chính hoặc **Cài đ�
 
 ![Ví dụ so sánh bốn lựa chọn trong khung thử nghiệm](docs/so-sanh-4-loi.png)
 
-**Nhận diện tên** dùng Windows OCR trên máy khi biểu tượng dùng chung, bị che hoặc khó nhận diện. Với một số lõi có chiêu cố định còn có cách so khớp hình dạng chữ khi thiếu bộ OCR. Nếu tên chưa rõ, dùng **Alt + F9** để chọn lại tên. Công cụ đối chiếu biểu tượng riêng của mảnh chỉ số để loại gói chỉ số và kiểm tra lại khi một thẻ đổi. Ảnh quét được xử lý tạm thời trong RAM. Ứng dụng không lưu hay gửi ảnh, không đọc bộ nhớ hoặc can thiệp tiến trình game. Hiệu ứng, tỉ lệ HUD, chữ bị che và những thay đổi ở bản game mới vẫn có thể gây nhầm.
+**Đọc tên trên máy** dùng bộ phân loại tiếng Việt và Anh tích hợp, kể cả khi không có Windows OCR. Bộ đọc đối chiếu vùng tên với danh mục lõi. Khi tên thay đổi, thẻ cũ mất hiệu lực dù biểu tượng giống hệt. Windows OCR vẫn hỗ trợ khi bộ đọc tích hợp chưa chắc. Nếu không rõ, nhấn **Alt + F9** và chọn đúng tên. Dữ liệu thống kê theo tướng giúp xếp ứng viên, không đủ để kết luận tên.
+
+**Lưu mẫu lỗi** mặc định tắt. Bật trong Cài đặt rồi nhấn **Alt + Shift + F9** khi các thẻ còn ở trên màn hình. Ứng dụng lưu vùng phía trên của hàng thẻ, có thể gồm cả lớp phủ, tại `%LOCALAPPDATA%\ARAMMayhemVN\MauLoi`. Có nút mở thư mục trong Cài đặt. Không tự gửi ảnh. Kiểm tra ảnh trước khi chia sẻ và xóa sau khi thử ở quán net. Quét thông thường chỉ xử lý trong RAM. Ứng dụng không đọc bộ nhớ hay can thiệp tiến trình game.
 
 **Phạm vi kiểm tra** gồm WebView2, sảnh và trận giả lập, ảnh mẫu ba thẻ, khung thử nghiệm ba và bốn thẻ ở nhiều độ phân giải. Chưa xác minh trong trận LoL trực tiếp. Bản Windows chưa ký số. Lớp phủ có thể bị ẩn ở chế độ toàn màn hình độc quyền.
 
@@ -112,7 +114,7 @@ Bộ kiểm tra giao diện có cả khung thẻ tổng hợp dùng biểu tư�
 
 Bản Windows hỗ trợ `ARAM-Mayhem-VN.exe --self-test`. Đọc `%LOCALAPPDATA%\ARAMMayhemVN\test.log` để xem thời gian từ gói chọn tướng giả lập đến bố cục WebView2 và từ ảnh trong RAM đến khi đặt nhãn. Bài đo này loại trừ thời gian chờ LoL, chụp màn hình, OCR và làm tươi màn hình. Muốn xem số đo trong trận, tạo tệp trống `%LOCALAPPDATA%\ARAMMayhemVN\debug.txt` trước khi mở công cụ, rồi tìm dòng `Capture to` trong `app.log`. Dòng này tính từ lúc bắt đầu quét tới khi đặt nhãn. Xóa tệp `debug.txt` và mở lại để tắt ghi chẩn đoán.
 
-Trên máy Windows 10/11 x64, phần OCR biên dịch với WinMetadata của Windows và .NET Framework. OCR có thể tắt trong Cài đặt.
+Có thể tắt Windows OCR riêng trong Cài đặt. Bộ đọc tích hợp nằm trong `app/title-model.js` và `app/title-reader.js`. Để huấn luyện lại sau khi cập nhật danh mục, dùng `python tools/train_titles.py` với PyTorch CPU, NumPy và Chrome sau khi tạo dữ liệu. `tools/title-samples.cjs` chỉ tạo mẫu chữ tổng hợp từ danh mục. Người dùng bản EXE không cần cài các công cụ huấn luyện.
 
 Quy trình đóng gói Windows dùng trình biên dịch .NET Framework x64 trên máy và tải WebView2 SDK cùng Python Embeddable có kiểm tra SHA-256. Các tệp phát hành ở `dist`. Mở `app/index.html` sau khi tạo dữ liệu để dùng riêng phần tra cứu trên trình duyệt. Lớp phủ, phím tắt toàn hệ thống và cập nhật nền thuộc bản Windows.
 

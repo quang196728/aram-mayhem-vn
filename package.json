@@ -1,11 +1,11 @@
 {
   "name": "aram-mayhem-vn",
   "private": true,
-  "version": "2.3.0",
+  "version": "2.4.0",
   "scripts": {
     "test": "node --test tests/model.test.cjs",
     "bench": "node tests/latency.cjs",
-    "test:ui": "node tests/ui.cjs && node tests/cards.cjs && node tests/field.cjs",
+    "test:ui": "node tests/ui.cjs && node tests/cards.cjs && node tests/field.cjs && node tests/offline.cjs",
     "assets": "node tools/ui-assets.cjs",
     "data": "python tools/build_data.py"
   },

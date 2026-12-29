@@ -138,7 +138,7 @@ namespace AramVn {
     public int hours=3, opacity=95, x=int.MinValue, y=int.MinValue;
     public int[] shortcuts={8,9,10};
     public string cards="smart";
-    public bool ocr=true;
+    public bool ocr=true, examples=false;
     public bool autoLobby=true;
     public bool detect=false, lcu=true, autoHide=true, minimizeToTray=false, autoSpells=false;
     public string flashSlot="F", overlaySize="md", overlayCorner="tr";
@@ -154,7 +154,7 @@ namespace AramVn {
     DateTime lastGoodLobby=DateTime.MinValue;
     Stopwatch captureClock=new Stopwatch();
     volatile bool closing;
-    bool eventFeed,manualPending;
+    bool eventFeed,manualPending,savingExample;
     DateTime lastPush=DateTime.MinValue,sentFrameAt=DateTime.MinValue;
     string currentScene="";
     Rectangle clientArea;
@@ -207,6 +207,7 @@ namespace AramVn {
         if(!working)grabber.Dispose();
         foreach(var badge in badges)badge.Dispose();
         for(int i=8;i<=10;i++)Win.UnregisterHotKey(Handle,i);
+        Win.UnregisterHotKey(Handle,11);
         if(tray!=null){tray.Visible=false;tray.Dispose();tray=null;}
         SaveOptions();overlay.Dispose();
       };
@@ -234,6 +235,8 @@ namespace AramVn {
     string Shortcut(int index){return "Alt + F"+options.shortcuts[index];}
     void RegisterShortcuts(){
       badKeys.Clear();
+      Win.UnregisterHotKey(Handle,11);
+      if(options.examples&&!Win.RegisterHotKey(Handle,11,0x4005,0x78))badKeys.Add("Alt + Shift + F9");
       for(int i=0;i<3;i++){
         if(!Win.RegisterHotKey(Handle,8+i,0x4001,(uint)(0x70+options.shortcuts[i]-1)))badKeys.Add(Shortcut(i));
       }
@@ -319,7 +322,7 @@ namespace AramVn {
     void State(){
       var state=new{type="state",version=typeof(Main).Assembly.GetName().Version.ToString(3),kind=kind,interval=options.hours,opacity=options.opacity,detect=options.detect,
         @checked=check,overlay=overlay.Visible,locked=locked,keys=keys,badKeys=badKeys.ToArray(),available=available,releaseFailed=releaseFailed,
-        shortcuts=options.shortcuts,cards=options.cards,ocr=options.ocr,ocrLanguages=ocrLanguages,
+        shortcuts=options.shortcuts,cards=options.cards,examples=options.examples,ocr=options.ocr,ocrLanguages=ocrLanguages,
         autoLobby=options.autoLobby,events=eventFeed,lcuEnabled=options.lcu,autoHide=options.autoHide,minimizeToTray=options.minimizeToTray,autoSpells=options.autoSpells,
         flashSlot=options.flashSlot,overlaySize=options.overlaySize,overlayCorner=options.overlayCorner,debug=debugMode,
         phase=phase,lcuConnected=lcuConnected,liveConnected=liveConnected,gameTime=gameTime,gameMode=gameMode};
@@ -350,12 +353,26 @@ namespace AramVn {
       locked=!locked;
       overlay.ClickThrough(locked);State();
     }
+    static readonly string ExamplesPath=Path.Combine(Program.Profile,"MauLoi");
+    async void SaveExample(){
+      Rectangle area;
+      if(!options.examples||savingExample||Win.Scene(out area)!="game")return;
+      savingExample=true;
+      string result;
+      try{
+        bool ok=await Task.Run(()=>FrameGrabber.SaveExample(area,ExamplesPath));
+        result=ok?"Đã lưu vùng thẻ trên máy.":"Không nhận ra vùng thẻ. Chưa lưu ảnh.";
+      }catch{result="Không lưu được mẫu trên máy.";}
+      finally{savingExample=false;}
+      if(!closing&&tray!=null)tray.ShowBalloonTip(1800,"ARAM Mayhem VN",result,ToolTipIcon.Info);
+    }
     protected override void WndProc(ref Message msg){
       if(msg.Msg==0x0312) {
         switch(msg.WParam.ToInt32()){
           case 8:Toggle();break;
           case 9:Scan(false);break;
           case 10:Lock();break;
+          case 11:SaveExample();break;
         }
       }
       base.WndProc(ref msg);
@@ -383,6 +400,16 @@ namespace AramVn {
       if(msg.StartsWith("labels:")&&from==overlay){PresentCards(msg.Substring(7));return;}
       if(msg=="cards:both"||msg=="cards:panel"||msg=="cards:smart"){
         options.cards=msg.Substring(6);ClearBadges();SaveOptions();State();return;
+      }
+      if(!Program.Test&&(msg=="examples:1"||msg=="examples:0")){
+        options.examples=msg=="examples:1";
+        for(int i=8;i<=10;i++)Win.UnregisterHotKey(Handle,i);
+        RegisterShortcuts();SaveOptions();State();return;
+      }
+      if(!Program.Test&&msg=="openExamples"){
+        try{Directory.CreateDirectory(ExamplesPath);Process.Start(new ProcessStartInfo(ExamplesPath){UseShellExecute=true});}
+        catch{from.Send(new{type="toast",text="Không mở được thư mục."});}
+        return;
       }
       if(msg=="ocr:1"||msg=="ocr:0"){options.ocr=msg=="ocr:1";SaveOptions();State();return;}
       if(msg=="toggle")Toggle();

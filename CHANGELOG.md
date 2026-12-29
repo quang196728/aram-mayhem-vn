@@ -1,5 +1,11 @@
 # Lịch sử phát hành
 
+## 2.4.0
+
+- Tích hợp bộ đọc tên Việt và Anh, hoạt động khi máy không có Windows OCR. Windows OCR hỗ trợ thêm khi chưa rõ chữ.
+- So lại vùng tên khi đổi thẻ trùng biểu tượng. Không dùng lại tier hoặc lựa chọn sửa tay của tên cũ khi chữ thay đổi. Tái sử dụng kết quả của từng ô còn nguyên.
+- Trong Cài đặt có thể bật **Phím lưu mẫu lỗi**. Nhấn **Alt + Shift + F9** trong trận để lưu vùng trên của dãy thẻ tại máy. Có nút mở thư mục mẫu. Hãy kiểm tra ảnh trước khi chia sẻ và xóa ảnh trên máy dùng chung.
+
 ## 2.3.0
 
 - **Sảnh chọn tướng** giữ nguyên ô khi client gửi lại danh sách theo thứ tự khác. Đội đã chọn và ghế chờ ở hai vùng riêng, có tên, bậc và tỉ lệ thắng. Viền vàng đánh dấu bạn, viền xanh đánh dấu tối đa ba tướng có hạng cao nhất trên ghế chờ. Tắt quét ảnh tự động ở sảnh. Nếu mất kết nối LCU, nhấn **Alt + F9** để quét thủ công.
