@@ -704,3 +704,24 @@ p.sample-warning{margin-top:8px}
 .pending-title select{color:#fff}
 .mini .mini-tabs .ability.active{color:#a4f9df}
 @media(max-height:580px){.gear-extra{padding-bottom:5px}}
+
+/* The comparison area is fixed so that a hovered champion never moves. */
+#mini-lobby .comp-sug{min-height:38px;margin:7px 0 1px;display:flex;align-items:center}
+.quick-hero{display:flex;align-items:center;width:100%;gap:5px}
+.quick-hero>div{flex:1;min-width:0}
+.quick-hero b{font-size:12px;color:#f5f3ff}
+.quick-hero small{display:block;font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quick-hero img{width:30px;height:30px;border-radius:6px}
+.pinned-star{position:absolute;right:-4px;top:-3px;border-radius:50%;background:#1d1a23;color:#ffcf69;line-height:17px;width:17px;text-align:center;font-style:normal}
+.favorite-note{color:#ffcf69}
+#mini-lobby.slim .pick-spot,#mini-lobby.slim .pick-space{min-height:60px;padding:4px 1px}
+#mini-lobby.slim .face{height:34px;width:34px}
+#mini-lobby.slim .pick-spot em,#mini-lobby.slim .pick-spot b{display:none}
+#mini-lobby.slim .team-block{margin-bottom:4px;padding-bottom:7px}
+@media(max-height:580px){
+  #mini-lobby .comp-sug{margin-top:4px;min-height:31px;font-size:10px}
+  .quick-hero img{width:24px;height:24px}
+  .quick-hero small{font-size:9px}
+  #mini-lobby .pick-spot,#mini-lobby .pick-space{min-height:72px}
+  #mini-lobby .bench .pick-spot,#mini-lobby .bench .pick-space{min-height:88px}
+}

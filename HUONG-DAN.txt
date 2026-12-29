@@ -1,4 +1,4 @@
-ARAM MAYHEM VN 2.4.0  |  Trợ lý ARAM Hỗn Loạn
+ARAM MAYHEM VN 2.5.0  |  Trợ lý ARAM Hỗn Loạn
 
 Giải nén toàn bộ rồi mở ARAM-Mayhem-VN.exe ở thư mục ngoài cùng.
 Dùng Windows 10/11 x64, .NET Framework 4.8 và Microsoft Edge WebView2 Runtime.
@@ -10,6 +10,7 @@ Nhấn Bật tự quét một lần trên thanh chính để tự hiện số li
 Alt + F8     Bật / ẩn lớp phủ
 Alt + F9     Quét khi đang ở cửa sổ LoL
 Alt + F10    Bật / tắt nhấp xuyên lớp phủ
+Shift        Giữ để xem chi tiết nhãn thẻ. Rê chuột lên tướng ở sảnh để xem nhanh lõi, đồ và chênh lệch tỉ lệ thắng.
 /            Tìm tướng trong công cụ
 C            So sánh tối đa bốn lõi
 Alt + Shift + F9    Lưu vùng thẻ tại %LOCALAPPDATA%\ARAMMayhemVN\MauLoi khi bật Phím lưu mẫu lỗi. Không tự gửi ảnh. Hãy xóa ảnh khi rời máy dùng chung.

@@ -56,6 +56,13 @@ let favorites=read('favorites',[]).filter(id=>heroes[id]);
 let recent=read('recent',[]).filter(id=>heroes[id]);
 let selected=read('compare',[]).filter(id=>A[id]).slice(0,4);
 let held=read('held',[]).filter(id=>A[id]).slice(0,4);
+const uiDefaults={badge:'quick',bench:'full',favoriteSound:false,contrast:false};
+let ui={...uiDefaults,...read('ui',{})};
+function setUI(key,value){
+  ui[key]=value;save('ui',ui);
+  if(handState)sendLabels(handState.ids,handState.frame,handState.fraction);
+  render();
+}
 let flashSlot=read('flash','F')==='D'?'D':'F';
 let route='home', popup='', prevDialog=null, noticeTimer, popupWindow, scanBusy=false;
 let homeQuery='', rankQuery='', role='', sort=read('sort','rank'), libQuery='', rarity='', tag='', comboQuery='', comboHero='', comboType='';
@@ -394,7 +401,7 @@ function overlay(){
     <div class="pane-tabs">${tabs.map(k=>`<button data-act="pane" data-id="${k}" aria-pressed="${pane===k}">${viewLabels[k]}</button>`).join('')}</div>
     <div id="mini-clock">${inhibStrip()}</div>`;
   const footer=`<div class="mini-footer">${native?update.locked?'Đang nhấp xuyên · '+hotkey(2)+' để thao tác':keyHints():'Tỉ lệ thắng · Chênh lệch theo điểm phần trăm'}</div>`;
-  if(pane==='lobby')return info+`<div id="mini-lobby">${lobbyPanel()}</div>`+footer;
+  if(pane==='lobby')return info+`<div id="mini-lobby" class="${ui.bench==='slim'?'slim':''}">${lobbyPanel()}</div>`+footer;
   if(pane==='build')return info+loadout()+footer;
   return info+`${miniTab==='ability'?'':heldStrip()+`<div class="mini-tools">${select('order',orders,order,'Sắp xếp lõi')}<button data-act="upload" class="btn">${icon('ScanLine',15)}Nhập ảnh</button></div>`}
     <div class="tabs mini-tabs">${Object.entries({...ranks,ability:'Q W E R'}).map(([id,name])=>`<button data-act="tier" data-id="${id}" class="${id===miniTab?'active ':''}${id}">${name}</button>`).join('')}</div>
@@ -608,6 +615,11 @@ function preferences() {
       <div class="setting"><b>Tự nhận diện thẻ lõi</b>${select('auto',{'0':'Tắt','1':'Bật'},update.detect?'1':'0','Tự nhận diện')}</div>
       <div class="setting"><b>Số liệu trên thẻ</b>${select('cards',{smart:'Gọn trong trận',both:'Nhãn và bảng',panel:'Chỉ bảng'},update.cards||'smart','Số liệu trên thẻ')}</div>
       <p class="muted">Chế độ gọn tự hiện nhãn ngay dưới biểu tượng từng lõi. Quét thủ công để mở thêm bảng so sánh. Nhãn luôn cho phép nhấp xuyên và ẩn khi rời game.</p>
+      <div class="setting"><b>Nhãn tier</b>${select('badge',{'quick':'Gọn','large':'Chữ lớn','details':'Đầy đủ'},ui.badge,'Kiểu nhãn tier')}</div>
+      <div class="setting"><b>Viền tương phản cao</b>${select('contrast',{'0':'Tắt','1':'Bật'},ui.contrast?'1':'0','Tương phản cao')}</div>
+      <p class="muted">Giữ Shift để xem thêm số trận và thứ hạng trên thẻ. Thả phím để thu lại.</p>
+      <div class="setting"><b>Sảnh chọn tướng</b>${select('bench',{full:'Tiêu chuẩn',slim:'Thu gọn'},ui.bench,'Kiểu sảnh')}</div>
+      <div class="setting"><b>Âm báo tướng yêu thích</b>${select('favorite-sound',{'0':'Tắt','1':'Bật'},ui.favoriteSound?'1':'0','Âm báo')}</div>
       <div class="setting"><b>Bổ sung Windows OCR</b>${select('ocr',{'1':'Bật','0':'Tắt'},update.ocr===false?'0':'1','OCR trên máy')}</div>
       <p class="muted">Bộ đọc tên Việt và Anh tích hợp chạy ngoại tuyến. ${update.ocrLanguages?'Windows OCR có thể hỗ trợ khi chưa rõ tên ('+esc(update.ocrLanguages)+').':'Máy này dùng bộ đọc tích hợp.'} Dùng ${hotkey(1)} để sửa tên.</p>
       <div class="setting"><b>Phím lưu mẫu lỗi</b>${select('examples',{'0':'Tắt','1':'Bật'},update.examples?'1':'0','Phím lưu mẫu lỗi')}</div>
@@ -755,7 +767,8 @@ function sendLabels(ids,frame,fraction=1,preview=false){
     const stat=r.position?`#${r.position}/${r.total} · ${gamesLabel(r)}`:'Chưa có mẫu';
     const warning=r.thin==='too_few'||r.allCount&&r.allCount<1000;
     const tentative=hasUnresolved&&r.verdict!=='unknown';
-    return {id:uncertain?'':r.id,name:uncertain?'':name,grade:uncertain?'':grade,slot:uncertain?'':A[r.id].slot||'',x,y:y*fraction,step,verdict:uncertain?'check':tentative?'ok':r.verdict,
+    return {layout:ui.badge,contrast:ui.contrast,advice:uncertain?'Chưa rõ tên':tentative?'Tham khảo':verdicts[r.verdict],
+      id:uncertain?'':r.id,name:uncertain?'':name,grade:uncertain?'':grade,slot:uncertain?'':A[r.id].slot||'',x,y:y*fraction,step,verdict:uncertain?'check':tentative?'ok':r.verdict,
       label:uncertain?'Chưa rõ tên lõi':`${grade?grade+' · ':''}${A[r.id].slot?A[r.id].slot+' · ':''}${tentative?'Tham khảo':verdicts[r.verdict]}${warning?' · Mẫu ít':''}`,
       summary:uncertain?hotkey(1):r.rate==null?name:`${pct(r.rate).replace('&lt;','<')}   ${pp}`,
       stats:uncertain?'Chọn tên thủ công':stat,items:r.id==='3081'&&!uncertain?hero.destiny.slice(0,3):[]};
@@ -829,10 +842,26 @@ function seat(row,id,i,top){
   const action=reserve?`data-act="${swap?'swap-bench':'hero'}"`:'';
   const name=`${swap?'Đổi sang ':''}${esc(h.name)} · Bậc ${gradeText} · ${pct(h.win)} · #${h.rank}`;
   return `<${tag} data-seat="${row}" data-slot="${i}" data-id="${id}" ${action} title="${name}" aria-label="${name}" class="pick-spot ${me?'mine':''} ${top.has(id)?'suggested':''}">
-    <span class="face">${img('portraits',id)}${grade(h)}</span>
+    <span class="face">${img('portraits',id)}${grade(h)}${favorites.includes(id)?'<i class="pinned-star" aria-label="Yêu thích">★</i>':''}</span>
     <b>${esc(h.name)}</b><small>${pct(h.win)}</small>
     ${reserve?`<em>${swap?'Đổi':'Xem'}</em>`:''}
   </${tag}>`;
+}
+function inspectSeat(id){
+  const box=$('#mini-lobby .comp-sug');
+  if(!box||!lobby)return;
+  const h=heroes[id],me=heroes[lobby.mine];
+  if(!h){box.innerHTML=lobbyHint();return;}
+  const best=M.searchAugments('','',h,'','score',{minGames:3000}).slice(0,2);
+  box.innerHTML=`<div class="quick-hero"><div><b>${esc(h.name)} · #${h.rank}</b> ${me&&me!==h?delta(h.win-me.win):pct(h.win)}
+    <small>${best.map(k=>esc(A[k].name)).join(' · ')}</small></div>
+    ${h.core[0].items.map(k=>img('items',k,'',I[k].name)).join('')}</div>`;
+}
+function lobbyHint(){
+  if(!lobby.bench.length)return 'Chưa có tướng ở ghế chờ.';
+  const favs=lobby.bench.filter(id=>favorites.includes(id));
+  return favs.length?`<b class="favorite-note">★ ${favs.map(id=>esc(heroes[id].name)).join(', ')}</b>`:
+    'Rê chuột lên tướng để so sánh, xem lõi và trang bị.';
 }
 function lobbyPanel(){
   const analysis=M.analyzeTeam(lobby.team,lobby.bench,band);
@@ -844,7 +873,7 @@ function lobbyPanel(){
       ${grid('team',lobby.cells)}</section>
       <section class="bench-block"><h3>Ghế chờ <small>${lobby.bench.length}</small><span>${swapOk?'Bấm tướng để đổi':'Bấm tướng để xem'}</span></h3>
       ${grid('bench',lobby.seats)}</section>
-      <div class="comp-sug">${lobby.bench.length?'Viền xanh đánh dấu tối đa 3 tướng hạng cao nhất.':'Chưa có tướng ở ghế chờ.'}</div>`;
+      <div class="comp-sug">${lobbyHint()}</div>`;
   }
   const row=(name,ids,canSwap=false)=>!ids?.length?'':`<div class="bench-row"><small>${name}</small><div>${ids.map(id=>{
     const rec=canSwap?analysis.suggestions.find(s=>s.id===id):null;
@@ -883,6 +912,7 @@ function applyLivePayload(msg) {
   if(msg.source==='lcu'&&msg.phase==='ChampSelect'){
     if(!team.length&&!bench.length&&prevLobby)return;
     lobby=roster({team,bench,mine});
+    if(mini&&ui.favoriteSound&&lobby.bench.some(k=>favorites.includes(k)&&!prevLobby?.bench.includes(k)))send('favoriteSound');
     if(!prevLobby||prevPhase!=='ChampSelect')pane='lobby';
   }else if(msg.source==='live'||msg.phase!=='ChampSelect'&&prevPhase==='ChampSelect'){
     lobby=null;
@@ -917,9 +947,17 @@ function applyLivePayload(msg) {
           if(!part.startsWith('.seat-grid')||before.children.length!==after.children.length){
             if(before.innerHTML!==after.innerHTML)before.innerHTML=after.innerHTML;
           }else for(let i=0;i<before.children.length;i++){
-            if(!before.children[i].isEqualNode(after.children[i]))before.children[i].replaceWith(after.children[i].cloneNode(true));
+            const slot=before.children[i],updated=after.children[i];
+            if(!slot.isEqualNode(updated)){
+              const fresh=updated.dataset.seat==='bench'&&updated.dataset.id&&!prevLobby.bench.includes(updated.dataset.id);
+              const node=updated.cloneNode(true);slot.replaceWith(node);
+              if(fresh&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+                node.animate([{boxShadow:'inset 0 0 0 2px #81e3ff'},{boxShadow:'none'}],{duration:1400});
+            }
           }
         }
+        const hovered=$('.pick-spot:hover',box);
+        if(hovered)inspectSeat(hovered.dataset.id);
       }
       return;
     }
@@ -1085,6 +1123,9 @@ document.addEventListener('change',e=>{
     alternatives[v]=alternatives[old];saveSelections(selected.map(id=>id===old?v:id));comparison();return;
   }
   switch(e.target.id){
+    case 'badge':case 'bench':setUI(e.target.id,v);break;
+    case 'contrast':setUI('contrast',v==='1');break;
+    case 'favorite-sound':setUI('favoriteSound',v==='1');break;
     case 'examples':send('examples:'+v);break;
     case 'auto':send('auto:'+v);break;
     case 'lcu':send('lcu:'+v);break;
@@ -1127,6 +1168,10 @@ document.addEventListener('keydown',e=>{
   if(mini&&e.key==='Escape')actions.hide();
 });
 modal.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
+for(const type of ['mouseover','mouseout','focusin','focusout'])document.addEventListener(type,e=>{
+  const el=e.target.closest('.pick-spot');
+  if(el&&!el.contains(e.relatedTarget))inspectSeat(type==='mouseover'||type==='focusin'?el.dataset.id:null);
+});
 document.addEventListener('mouseover',e=>{
   const el=e.target.closest('[data-tip]');
   if(!el||el.contains(e.relatedTarget))return;
@@ -1142,6 +1187,11 @@ window.addEventListener('paste',e=>{
   if(image){e.preventDefault();scanImage(image);}
 });
 window.addEventListener('storage',e=>{
+  if(e.key==='vn.ui'){
+    ui={...uiDefaults,...read('ui',{})};
+    if(handState)sendLabels(handState.ids,handState.frame,handState.fraction);
+    render();return;
+  }
   if(!['vn.champion','vn.band','vn.favorites','vn.compare','vn.recent','vn.order','vn.held','vn.flash'].includes(e.key))return;
   if(e.key==='vn.recent'){recent=read('recent',[]);return;}
   if(e.key==='vn.champion'&&heroId===read('champion','157'))return;

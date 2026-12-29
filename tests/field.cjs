@@ -82,6 +82,15 @@ const root=process.argv[2]||'app';
       assert(await p.evaluate(()=>[...document.querySelectorAll('[data-seat][data-id]')].every(e=>e.getBoundingClientRect().right<=innerWidth&&e.getBoundingClientRect().bottom<innerHeight)),'Clipped slots '+w);
     }
     await p.setViewportSize({width:390,height:625});
+    const seat=p.locator('[data-seat=bench][data-id="4"]');
+    const position=await seat.boundingBox();
+    await seat.hover();
+    assert.match(await p.locator('.quick-hero').innerText(),/Twisted Fate/);
+    assert.equal(await p.locator('.quick-hero img').count(),3);
+    assert.deepEqual(await seat.boundingBox(),position);
+    await p.evaluate(()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>{}))));
+    await p.screenshot({path:'.cache/peek.png',animations:'disabled'});
+    await p.mouse.move(1,1);
     await p.evaluate(()=>{
       reply({type:'state',phase:'InProgress',liveConnected:true});
       window.live={type:'live',source:'live',mine:'157',phase:'InProgress',enemies:[{id:'16'},{id:'8'},{id:'103'}]};

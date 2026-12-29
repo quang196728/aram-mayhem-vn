@@ -1,5 +1,10 @@
 # Lịch sử phát hành
 
+## 2.5.0
+
+- Nhãn gọn, chữ lớn hoặc đầy đủ. Giữ Shift để xem số trận và thứ hạng. Có chế độ viền tương phản cao.
+- Sảnh có đánh dấu tướng yêu thích, âm báo tùy chọn, viền mới xuất hiện một lần và chế độ thu gọn. Rê chuột để xem chênh lệch tỉ lệ thắng, hai lõi nổi bật và ba món đầu.
+
 ## 2.4.0
 
 - Tích hợp bộ đọc tên Việt và Anh, hoạt động khi máy không có Windows OCR. Windows OCR hỗ trợ thêm khi chưa rõ chữ.

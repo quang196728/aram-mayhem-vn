@@ -436,6 +436,9 @@ namespace AramVn {
       if(from==overlay&&msg.StartsWith("retry:")&&int.TryParse(msg.Substring(6),out n)&&n==captureFrame){
         grabber.RequestNext();return;
       }
+      if(!Program.Test&&from==overlay&&msg=="favoriteSound"&&currentScene=="lobby"){
+        System.Media.SystemSounds.Asterisk.Play();return;
+      }
       if(msg=="cycleOpacity"){
         int nextOp=options.opacity>=92?84:(options.opacity>=78?70:98);
         options.opacity=nextOp;overlay.Opacity=nextOp*.01;overlay.ClickThrough(locked);SaveOptions();State();
