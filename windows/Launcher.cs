@@ -41,7 +41,8 @@ class Launcher {
             }
             if(!Valid(selected))throw new Exception("Hãy giải nén toàn bộ tệp ZIP trước khi chạy.");
             string bin=Path.Combine(selected,"bin");
-            var start=new ProcessStartInfo(Path.Combine(bin,"Mayhem.exe"),test?"--self-test":"");
+            var arguments=test?(args.Contains("--client")?"--self-test --client":"--self-test"):"";
+            var start=new ProcessStartInfo(Path.Combine(bin,"Mayhem.exe"),arguments);
             start.UseShellExecute=false;
             start.WorkingDirectory=bin;
             start.EnvironmentVariables["ARAM_PORTABLE"]=root;

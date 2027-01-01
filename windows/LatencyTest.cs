@@ -30,6 +30,14 @@ namespace AramVn {
         name,ms[0],sorted[sorted.Length/2],ms.Max()));
     }
     async Task TestOverlayLatency(){
+      var inGame=new LiveSnapshot{LiveConnected=true,LcuConnected=true,Source="live",Phase="InProgress",Mine="157",Gold=500};
+      PublishLive(inGame,false);
+      var old=latestLive;
+      PublishLive(new LiveSnapshot{LcuConnected=true,Phase="InProgress"},false);
+      if(!retryGame||!liveConnected||latestLive!=old)throw new Exception("Temporary timeout cleared the build");
+      PublishLive(new LiveSnapshot{LcuConnected=true,Phase="None"},false);
+      if(retryGame||liveConnected||latestLive==old)throw new Exception("Game state survived the end of a match");
+      await Task.Delay(100);
       var samples=new List<double>();
       for(int i=0;i<10;i++){
         int mine=i%2==0?103:157;
@@ -49,6 +57,11 @@ namespace AramVn {
       using(var bmp=new Bitmap(1440,503,PixelFormat.Format24bppRgb)){
         using(var g=Graphics.FromImage(bmp))g.Clear(Color.WhiteSmoke);
         if(grabber.Encode(bmp,capturedArea,true)!=null)throw new Exception("Bright map mistaken for cards");
+        using(var g=Graphics.FromImage(bmp)){
+          g.Clear(Color.FromArgb(19,30,42));
+          g.FillRectangle(Brushes.WhiteSmoke,0,145,1440,13);
+        }
+        if(grabber.Encode(bmp,capturedArea,true)!=null)throw new Exception("An unbroken map edge is not a row of cards");
         for(int count=3;count<=4;count++){
           foreach(float scale in new[]{.70f,.80f,.95f,1f,1.10f,1.20f,1.26f}){
             using(var g=Graphics.FromImage(bmp)){

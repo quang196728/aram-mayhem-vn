@@ -1,9 +1,11 @@
-ARAM MAYHEM VN 3.0.0  |  Trợ lý ARAM Hỗn Loạn
+ARAM MAYHEM VN 3.0.1  |  Trợ lý ARAM Hỗn Loạn
 
 Giải nén toàn bộ rồi mở ARAM-Mayhem-VN.exe ở thư mục ngoài cùng.
 Máy mới ở quán net có thể mở Cài đặt → Thiết lập nhanh. Xuất cấu hình ra tệp JSON để nhập lại trên máy khác. Tệp chỉ chứa tùy chọn giao diện, phím tắt, nhóm thống kê, tướng yêu thích và bộ đồ.
 Dùng Windows 10/11 x64, .NET Framework 4.8 và Microsoft Edge WebView2 Runtime.
 Trong Liên Minh, đặt chế độ hiển thị Không viền hoặc Cửa sổ.
+Sau khi đăng nhập LoL, tìm dòng LCU sẵn sàng. Bảng chọn tướng tự ẩn khi bạn chuyển hẳn sang ứng dụng khác. Nếu đã ẩn thủ công, bấm Alt + F8 để mở lại.
+Các trận client thông báo đã hủy vẫn hiện trong Lịch sử và được loại khỏi thống kê.
 
 Khi League Client đang ở phía trước và đã kết nối LCU, bảng chọn tướng tự mở. Đội đã chọn ở trên, tướng của bạn có viền vàng. Bấm một ô Đổi trong Ghế chờ để đổi tướng. Viền xanh đánh dấu tối đa ba tướng có thứ hạng cao nhất. Khi thiếu dữ liệu sảnh, bấm Alt + F9 để quét ảnh một lần. Tắt tự mở sảnh trong Cài đặt → Tự hiện bảng chọn tướng.
 Nhấn Bật tự quét một lần trên thanh chính để tự hiện số liệu từng thẻ trong trận. Ứng dụng lưu lựa chọn này. Mặc định tự quét ảnh tắt.

@@ -1,5 +1,13 @@
 # Lịch sử phát hành
 
+## 3.0.1
+
+- Sửa kết nối League Client và dữ liệu trong trận trên máy dùng thiết lập TLS cũ của .NET. Ứng dụng dùng giao thức mặc định của Windows qua .NET Framework 4.8.
+- Giữ bảng chọn tướng khi cửa sổ phụ nhận tiêu điểm và khi chuyển tiêu điểm trong thời gian ngắn. Giữ túi đồ qua lần đọc bị gián đoạn khi đổi chế độ hiển thị.
+- Tái sử dụng tên lõi đã xác nhận khi dòng chữ xê dịch nhẹ. Kiểm tra lại khi đổi tên dù hình giống nhau. Loại thêm cảnh nền sáng trước khi gửi ảnh sang WebView.
+- Phân biệt trận đã hủy với thắng/thua, bỏ qua các trận đã hủy khi tính số liệu cá nhân.
+- Thêm tùy chọn kiểm tra kết nối thật bằng `--self-test --client`.
+
 ## 3.0.0
 
 - Đồng bộ lịch sử Hỗn Loạn theo tài khoản League Client, hiển thị Riot ID và loại trùng theo mã trận. Cho phép lưu tối đa 100 trận trên máy cá nhân.

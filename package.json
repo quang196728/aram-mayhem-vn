@@ -1,7 +1,7 @@
 {
   "name": "aram-mayhem-vn",
   "private": true,
-  "version": "3.0.0",
+  "version": "3.0.1",
   "scripts": {
     "test": "node --test tests/model.test.cjs",
     "bench": "node tests/latency.cjs",

@@ -15,15 +15,20 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using Timer = System.Windows.Forms.Timer;
 
+// A direct csc build has no generated TargetFrameworkAttribute. Without it
+// HttpWebRequest uses legacy TLS defaults even on machines running .NET 4.8.
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+
 namespace AramVn {
   static class Program {
     public static readonly string Root=AppDomain.CurrentDomain.BaseDirectory;
     public static readonly string Profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ARAMMayhemVN");
-    public static bool Test;
+    public static bool Test,CheckClient;
     public static readonly JavaScriptSerializer Json=new JavaScriptSerializer{MaxJsonLength=24000000};
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
     [STAThread] static void Main(string[] args) {
       Test=args.Contains("--self-test");
+      CheckClient=Test&&args.Contains("--client");
       try {SetProcessDpiAwarenessContext(new IntPtr(-4));}catch(EntryPointNotFoundException){}
       Application.EnableVisualStyles();
       Application.SetCompatibleTextRenderingDefault(false);
@@ -53,26 +58,76 @@ namespace AramVn {
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd,StringBuilder text,int size);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hwnd,out Rectangle rect);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr hwnd,ref Point p);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd,uint flags);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls,string title);
     [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hwnd,int n);
     [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr hwnd,int n,int value);
     [DllImport("user32.dll")] public static extern bool ReleaseCapture();
     [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hwnd,int msg,int a,int b);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int w,int h,uint flags);
+    static IntPtr lobbyWindow;
+    static string WindowType(IntPtr fg){
+      var cls=new StringBuilder(128);
+      GetClassName(fg,cls,128);
+      if(cls.ToString()=="RiotWindowClass")return "game";
+      if(cls.ToString()!="RCLIENT")return "";
+      var title=new StringBuilder(256);
+      GetWindowText(fg,title,256);
+      return title.ToString().Contains("League of Legends")||title.ToString().Contains("Liên Minh Huyền Thoại")?"lobby":"";
+    }
+    static bool ClientArea(IntPtr hwnd,out Rectangle region){
+      var p=Point.Empty;
+      if(!GetClientRect(hwnd,out region)||!ClientToScreen(hwnd,ref p))return false;
+      region.Location=p;
+      return region.Width>=640&&region.Height>=360&&SystemInformation.VirtualScreen.Contains(region);
+    }
     public static string Scene(out Rectangle region) {
       var fg=GetForegroundWindow();
-      var cls=new StringBuilder(128);
-      var title=new StringBuilder(256);
-      GetClassName(fg,cls,128);
-      GetWindowText(fg,title,256);
-      Point p=new Point(0,0);
+      string type=WindowType(fg);
       region=Rectangle.Empty;
-      string type="";
-      if(cls.ToString()=="RiotWindowClass")type="game";
-      if(cls.ToString()=="RCLIENT" && (title.ToString().Contains("League of Legends")||title.ToString().Contains("Liên Minh Huyền Thoại")))type="lobby";
-      if(type==""||!GetClientRect(fg,out region)||!ClientToScreen(fg,ref p))return "";
-      region.Location=p;
-      if(region.Width<640||region.Height<360||!SystemInformation.VirtualScreen.Contains(region))return "";
+      if(type==""||!ClientArea(fg,out region))return "";
+      if(type=="lobby")lobbyWindow=fg;
       return type;
+    }
+    // Selection pop-ups can temporarily own the foreground. Use the client
+    // underneath them for panel positioning only, never for screen captures.
+    internal static string PanelScene(out Rectangle region,bool selecting){
+      string scene=Scene(out region);
+      if(!selecting||scene!="")return scene;
+      if(lobbyWindow==IntPtr.Zero||WindowType(lobbyWindow)!="lobby"){
+        lobbyWindow=FindWindow("RCLIENT","League of Legends");
+        if(lobbyWindow==IntPtr.Zero)lobbyWindow=FindWindow("RCLIENT","Liên Minh Huyền Thoại");
+      }
+      var hwnd=lobbyWindow;
+      Rectangle area;
+      if(hwnd==IntPtr.Zero||IsIconic(hwnd)||!IsWindowVisible(hwnd)||!ClientArea(hwnd,out area))return "";
+      bool visible=GetAncestor(GetForegroundWindow(),3)==hwnd;
+      if(!visible){
+        int hits=0;
+        for(int i=1;i<=3&&hits<2;i++)for(int j=1;j<=2&&hits<2;j++){
+          var point=new Point(area.X+area.Width*i/4,area.Y+area.Height*j/3);
+          var w=WindowFromPoint(point);
+          if(w==hwnd||GetAncestor(w,2)==hwnd)hits++;
+        }
+        visible=hits>=2;
+      }
+      if(!visible)return "";
+      region=area;
+      return "lobby";
+    }
+  }
+
+  // Count elapsed time rather than timer ticks. A focus handoff in League
+  // should not hide the board. Switching to another app still hides it.
+  sealed class FocusDelay {
+    DateTime lost=DateTime.MinValue;
+    public bool ShouldHide(DateTime now,bool selecting,bool related){
+      if(related){lost=DateTime.MinValue;return false;}
+      if(lost==DateTime.MinValue)lost=now;
+      return (now-lost).TotalMilliseconds>=(selecting?750:180);
     }
   }
 
@@ -154,6 +209,8 @@ namespace AramVn {
     object latestLive;
     bool hasRoster,inGameView;
     DateTime lastGoodLobby=DateTime.MinValue;
+    DateTime lastGoodGame=DateTime.MinValue;
+    bool retryGame;
     Stopwatch captureClock=new Stopwatch();
     volatile bool closing;
     bool eventFeed,manualPending,savingExample,shortWindow;
@@ -171,7 +228,8 @@ namespace AramVn {
     double gameTime=0;
     bool releaseFailed,lcuConnected,liveConnected,liveBusy,autoHidden,exiting,pendingUpdateReload;
     bool locked, checking, working, keys, autoPopup, suppressed;
-    int noCards, offFocusTicks, liveTicks;
+    readonly FocusDelay focus=new FocusDelay();
+    int noCards, liveTicks;
     DateTime lastLivePoll=DateTime.MinValue;
     public Main():base(false){
       if(!Program.Test&&File.Exists(config)){
@@ -607,7 +665,7 @@ namespace AramVn {
       var now=DateTime.UtcNow;
       Rectangle area;
       CheckPeek();
-      string scene=Win.Scene(out area);
+      string scene=Win.PanelScene(out area,phase=="ChampSelect"&&options.lcu);
       if(scene!=""&&(area!=clientArea||scene!=currentScene)){
         clientArea=area;
         if(scene==currentScene&&Corner!="free")ApplyOverlayLayout(false);
@@ -625,14 +683,14 @@ namespace AramVn {
       int period=peeking?40:scene=="game"&&options.detect?options.period:scene=="lobby"||phase=="ChampSelect"?60:225;
       if(period!=pulse.Interval)pulse.Interval=period;
       double sincePush=(now-lastPush).TotalMilliseconds;
-      int poll=phase=="ChampSelect"?(sincePush<1600?550:115):scene=="lobby"?320:1800;
+      int poll=phase=="ChampSelect"?(sincePush<1600?550:115):retryGame?250:scene=="lobby"?320:1800;
       if(options.lcu&&!liveBusy&&(now-lastLivePoll).TotalMilliseconds>=poll)PollLive();
+      var fg=Win.GetForegroundWindow();
+      bool shouldHide=focus.ShouldHide(now,phase=="ChampSelect",scene!=""||fg==Handle||fg==overlay.Handle||!overlay.Visible);
       if(options.autoHide&&(autoPopup||lastScene!="")&&(overlay.Visible||autoHidden)){
-        IntPtr fg=Win.GetForegroundWindow();
-        if(scene==""&&fg!=Handle&&fg!=overlay.Handle){
-          if(overlay.Visible&&++offFocusTicks>=2){autoHidden=true;overlay.Hide();State();}
+        if(shouldHide){
+          if(overlay.Visible){autoHidden=true;overlay.Hide();State();}
         }else{
-          offFocusTicks=0;
           if(autoHidden&&!suppressed&&scene!=""){autoHidden=false;overlay.Show();Win.SetWindowPos(overlay.Handle,new IntPtr(-1),0,0,0,0,0x13);overlay.ClickThrough(locked);State();}
         }
       }
@@ -660,6 +718,12 @@ namespace AramVn {
       }finally{liveBusy=false;}
     }
     void PublishLive(LiveSnapshot snap,bool forceState){
+      // The game API can briefly time out while changing display mode. Keep
+      // the inventory while LCU still confirms the same active game.
+      retryGame=liveConnected&&phase=="InProgress"&&snap.Phase==phase&&snap.LcuConnected&&!snap.LiveConnected&&
+        (DateTime.UtcNow-lastGoodGame).TotalSeconds<3.5;
+      if(retryGame)return;
+      if(snap.LiveConnected)lastGoodGame=DateTime.UtcNow;
       bool selecting=snap.Phase=="ChampSelect"&&snap.LcuConnected;
       if(selecting&&phase!="ChampSelect")suppressed=false;
       if(selecting){
@@ -691,7 +755,7 @@ namespace AramVn {
       }
       if(selecting&&options.autoLobby&&!suppressed&&!Program.Test){
         Rectangle area;
-        if(Win.Scene(out area)=="lobby"){
+        if(Win.PanelScene(out area,true)=="lobby"){
           if(area!=clientArea){clientArea=area;if(options.overlayCorner!="free")ApplyOverlayLayout(false);}
           lastScene="lobby";ShowFloat(true);
         }
@@ -802,6 +866,17 @@ namespace AramVn {
       Program.Log("PASS card geometry and click-through. OCR "+ocrLanguages);
     }
     async Task SelfTest(){
+      var focusTest=new FocusDelay();
+      var now=DateTime.UtcNow;
+      if(focusTest.ShouldHide(now,true,false)||focusTest.ShouldHide(now.AddMilliseconds(140),true,false)||
+         focusTest.ShouldHide(now.AddMilliseconds(300),true,true)||focusTest.ShouldHide(now.AddMilliseconds(380),true,false)||
+         focusTest.ShouldHide(now.AddMilliseconds(940),true,false)||!focusTest.ShouldHide(now.AddMilliseconds(1200),true,false)||
+         focusTest.ShouldHide(now.AddMilliseconds(1250),true,true))
+        throw new Exception("Unexpected selection overlay hide during focus handoff");
+      var tls=System.Net.ServicePointManager.SecurityProtocol;
+      if(tls!=System.Net.SecurityProtocolType.SystemDefault&&(tls&System.Net.SecurityProtocolType.Tls12)==0)
+        throw new Exception("Outdated .NET protocol defaults for League Client");
+      Program.Log("HTTPS protocol "+tls);
       TestCardBadges();
       TestMatchHistory();
       var samplePlayer=new {riotId="Local",team="ORDER",championName="Yasuo",isDead=true,items=new[]{new{itemID=3032}}};
@@ -868,6 +943,7 @@ namespace AramVn {
       Win.SendMessage(Handle,0x0312,10,0);
       Win.SendMessage(Handle,0x0312,8,0);
       if(overlay.Visible)throw new Exception("Hide failed");
+      if(Program.CheckClient)await CheckConnectedClient();
       Program.Log("PASS");
       Close();
     }

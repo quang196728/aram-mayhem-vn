@@ -96,7 +96,9 @@ namespace AramVn {
                   if(bright-Light(data.Scan0,p+below*data.Stride)>60)edges++;
                 }
               }
-              if(hits>=(n==3?7:9)&&edges>=2*n-1){count=n;top=y;step=d;return true;}
+              if(hits>=(n==3?7:9)&&edges>=2*n-1&&SeparateBars(data.Scan0,row,width,n,d)){
+                count=n;top=y;step=d;return true;
+              }
             }
           }
         }
@@ -105,6 +107,27 @@ namespace AramVn {
     }
     static int Light(IntPtr data,int p){
       return Marshal.ReadByte(data,p)+2*Marshal.ReadByte(data,p+1)+Marshal.ReadByte(data,p+2);
+    }
+    // Do not JPEG-encode a bright map edge or scenery that happens to hit
+    // the nine sample points. Use looser bounds than the WebView detector.
+    static bool SeparateBars(IntPtr data,int row,int width,int count,int d){
+      int stride=Math.Max(1,width/800),gap=Math.Max(3,width/220);
+      int start=-1,end=-1,found=0,last=0;
+      for(int x=0;x<width+gap+stride;x+=stride){
+        if(x<width&&Light(data,row+3*x)>455){
+          if(start<0)start=x;
+          end=x;
+        }else if(start>=0&&x-end>=gap){
+          int size=end-start+stride,mid=(start+end)/2;
+          if(size>=d*.44&&size<=d*1.12){
+            if(found==0||Math.Abs(mid-last-d)>d*.23)found=0;
+            last=mid;
+            if(++found==count)return true;
+          }
+          start=-1;
+        }
+      }
+      return false;
     }
     bool SameCards(Bitmap b,Rectangle r,int n,int y,int step){
       var now=DateTime.UtcNow;

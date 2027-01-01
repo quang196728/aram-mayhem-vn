@@ -286,7 +286,7 @@ function matchHistory(){
   };
   const ratio=rate=>rate==null?'—':pct(rate);
   const stamp=ms=>new Date(ms).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
-  const tags={win:'Thắng',loss:'Thua',unknown:'Chưa rõ'};
+  const tags={win:'Thắng',loss:'Thua',unknown:'Chưa rõ',aborted:'Đã hủy'};
   const record=r=>`<article class="game-record ${r.result}">
     <div class="match-outcome"><b>${tags[r.result]}</b><small>${fmtTime(r.seconds)} · ${stamp(r.start)}</small></div>
     <button class="personal-hero" data-act="hero" data-id="${r.champion}">${img('portraits',r.champion)}<span>${esc(heroes[r.champion].name)}<small>#${r.id}</small></span></button>
@@ -308,19 +308,20 @@ function matchHistory(){
     </div>
     <div class="history-account">${icon('Shield',15)}<span>${v.persist?'Đang lưu tối đa 100 trận cho tài khoản này. Chỉ dùng trên máy cá nhân.':'Chỉ giữ trong phiên. Lịch sử không đi kèm tệp cấu hình.'}</span></div>
     ${v.count?`<div class="history-filters">
-      ${select('hist-champ',{'':'Tất cả tướng',...Object.fromEntries(v.champions.map(g=>[g.id,heroes[g.id].name]))},v.hero,'Tướng')}
+      ${select('hist-champ',{'':'Tất cả tướng',...Object.fromEntries(v.championIds.map(id=>[id,heroes[id].name]))},v.hero,'Tướng')}
       ${select('hist-result',{'':'Mọi kết quả',...tags},v.filter,'Kết quả')}
-      <span>${s.total} / ${v.count} trận</span></div>`:''}
-    ${s.total?`<div class="history-score">
+      <span>${v.rows.length} / ${v.count} trận</span></div>`:''}
+    ${v.rows.length?`${s.total?`<div class="history-score">
       <section><span>Tỉ lệ thắng</span><strong class="mint">${ratio(s.rate)}</strong>
         <small>${s.win} thắng · ${s.loss} thua</small></section>
       <section><span>KDA</span><strong>${s.kda.toFixed(2).replace('.',',')}</strong><small>${s.k} / ${s.d} / ${s.a} tổng</small></section>
       <section><span>Sát thương / trận</span><strong>${num(Math.round(s.damage/s.total))}</strong><small>Lên tướng địch</small></section>
       <section><span>Thời lượng TB</span><strong>${fmtTime(s.time/s.total)}</strong>
-        <div class="match-sequence" aria-label="Kết quả 12 trận gần nhất">${v.rows.slice(0,12).map(r=>`<i class="${r.result}" title="${tags[r.result]}"></i>`).join('')}</div></section>
-    </div>
+        <div class="match-sequence" aria-label="Kết quả 12 trận gần nhất">${v.rows.filter(r=>r.result!=='aborted').slice(0,12).map(r=>`<i class="${r.result}" title="${tags[r.result]}"></i>`).join('')}</div></section>
+    </div>`:''}
+    ${v.rows.length>s.total?`<p>${v.rows.length-s.total} trận đã hủy được loại khỏi thống kê.</p>`:''}
     <div class="history-columns"><div><h3>Trận gần đây</h3>${v.rows.map(record).join('')}</div>
-    <aside><h3>Tướng hay chơi</h3><div class="history-list">${most(v.champions,true)}</div>
+    <aside><h3>Tướng hay chơi</h3><div class="history-list">${most(v.champions,true)||'<p>Chưa có trận hoàn tất.</p>'}</div>
       <h3>Lõi hay chọn</h3><div class="history-list">${most(v.augs,false)||'<p>Client chưa cung cấp dữ liệu lõi.</p>'}</div>
       <p>Tỉ lệ thắng tính riêng trên những trận biết kết quả. Dữ liệu cá nhân không ảnh hưởng đến tier chung.</p></aside></div>`:
       `<div class="history-blank">${icon('History',38)}<b>${blank}</b>
@@ -870,13 +871,32 @@ function sameTitle(s,ref){
   if(!s.title||!ref?.title)return false;
   if(s.title===ref.title)return true;
   const a=atob(s.title),b=atob(ref.title);
-  let ink=0,diff=0;
-  for(let i=0;i<a.length;i+=3){
+  if(a.length!==512*64||a.length!==b.length)return false;
+  // A one-pixel movement of the card can shift this enlarged crop by 2–3
+  // pixels. Align the ink first, retaining the same strict overlap threshold.
+  let na=0,nb=0,ax=0,ay=0,bx=0,by=0,common=0;
+  for(let i=0;i<a.length;i++){
     const l=a.charCodeAt(i)<150,r=b.charCodeAt(i)<150;
-    if(l||r)ink++;
-    if(l!==r)diff++;
+    if(l){na++;ax+=i%512;ay+=i>>9;}
+    if(r){nb++;bx+=i%512;by+=i>>9;}
+    if(l&&r)common++;
   }
-  return ink>40&&diff/ink<.12;
+  if(Math.min(na,nb)<120||Math.min(na,nb)<.88*Math.max(na,nb))return false;
+  if(common>.88*(na+nb-common))return true;
+  const dx=Math.round(bx/nb-ax/na),dy=Math.round(by/nb-ay/na);
+  if(Math.abs(dx)>5||Math.abs(dy)>5||(!dx&&!dy))return false;
+  common=0;
+  for(let i=0;i<a.length;i++){
+    if(a.charCodeAt(i)>=150)continue;
+    const x=i%512+dx;
+    if(x>=0&&x<512&&b.charCodeAt(i+dy*512+dx)<150)common++;
+  }
+  return common>.88*(na+nb-common);
+}
+function previousTitle(card,total){
+  if(!handState||handState.scope!==heroId+'|'+band+'|'+total||performance.now()-handState.time>=2000)return null;
+  const ref=handState.ids.slots.find(s=>s.index===card.index);
+  return ref&&!ref.uncertain&&ref.ocr&&card.ties.includes(ref.id)&&sameTitle({title:card.crop},ref)?ref:null;
 }
 function stableHand(ids,frame,fraction){
   const now=performance.now(),scope=heroId+'|'+band+'|'+ids.total;
@@ -946,7 +966,7 @@ function scanCards(source,auto,frame,fraction=1){
       if(pending&&frame&&(!auto||!handState||changed))sendLabels(pending,frame,fraction,true);
       // A reroll can arrive while the previous title is still being read.
       if(auto&&frame)send('next:'+frame);
-    }),ids=>{pending=ids;});
+    }),ids=>{pending=ids;},auto&&frame?previousTitle:null);
 }
 async function scanImage(source,frame=0) {
   if(scanBusy) return;

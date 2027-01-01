@@ -350,7 +350,7 @@ globalThis.MayhemScanner = (() => {
     }
     return titleChoice(pool,readings);
   }
-  async function recognize(source,hero=null,auto=false,readTitles=null,preview=null){
+  async function recognize(source,hero=null,auto=false,readTitles=null,preview=null,previousTitle=null){
     const pic=await image(source);
     try {
       const guesses=locate(pic,!auto),key=pic.width+'x'+pic.height;
@@ -399,6 +399,10 @@ globalThis.MayhemScanner = (() => {
         const pending=[];
         for(const r of ambiguous){
           r.crop=titleCrop(pic,r.cx,r.cy,r.step);
+          // Reuse only a verified reading of this slot and this text. Compare
+          // against the original crop so many tiny changes cannot accumulate.
+          const cached=r.ties.length>1&&previousTitle?.(r,layout.n);
+          if(cached){confirm(r,cached.id);r.crop=cached.title;continue;}
           const local=localName(r,hero);
           if(local)confirm(r,local);
           else pending.push(r);

@@ -57,6 +57,17 @@ const {pathToFileURL}=require('node:url');
     await p.locator('[data-act=hist-store]').click();
     await p.locator('[data-act=hist-remove]').click();
     assert(!await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('vn.matches.'))));
+    const score=await p.locator('.history-score').innerText();
+    const ranking=await p.locator('.history-list').allInnerTexts();
+    // A cancelled custom KIWI game can still contain a loss flag and player stats.
+    await p.evaluate(()=>handoff('a',[{...matches[0],id:'321',result:'aborted',d:999,damage:9000000}]));
+    assert.equal(await p.locator('.game-record.aborted').count(),1);
+    assert.equal(await p.locator('.history-score').innerText(),score);
+    assert.deepEqual(await p.locator('.history-list').allInnerTexts(),ranking);
+    await p.selectOption('#hist-result','aborted');
+    assert.match(await p.locator('.match-outcome').innerText(),/Đã hủy/);
+    assert.equal(await p.locator('.history-score').count(),0);
+    await p.selectOption('#hist-result','');
     await p.evaluate(()=>identify('',''));
     assert(!await p.locator('.game-record').count());
     await p.locator('nav [data-id=home]').click();

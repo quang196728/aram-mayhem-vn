@@ -80,10 +80,12 @@ namespace AramVn {
          !long.TryParse(TextOf(match,"gameCreation"),out stamp)||stamp<=0)return null;
       if(stamp<100000000000)stamp*=1000;
       var win=TextOf(stats,"win").ToLowerInvariant();
+      // A stopped custom KIWI game can still give the participant a win/loss flag.
+      bool aborted=TextOf(match,"endOfGameResult").StartsWith("Abort",StringComparison.OrdinalIgnoreCase);
       var g=new PersonalGame{id=id.ToString(CultureInfo.InvariantCulture),start=stamp,seconds=CountOf(match,"gameDuration"),
         champion=TextOf(target,"championId"),k=CountOf(stats,"kills"),d=CountOf(stats,"deaths"),a=CountOf(stats,"assists"),
         damage=CountOf(stats,"totalDamageDealtToChampions"),cs=CountOf(stats,"totalMinionsKilled")+CountOf(stats,"neutralMinionsKilled"),
-        result=win=="true"||win=="win"?"win":win=="false"||win=="fail"||win=="loss"?"loss":"unknown"};
+        result=aborted?"aborted":win=="true"||win=="win"?"win":win=="false"||win=="fail"||win=="loss"?"loss":"unknown"};
       for(int i=0;i<6;i++)if(CountOf(stats,"item"+i)>0)g.items.Add(TextOf(stats,"item"+i));
       for(int i=1;i<=6;i++){
         var aug=CountOf(stats,"playerAugment"+i);
@@ -113,7 +115,7 @@ namespace AramVn {
         ulong gameId;
         if(!MayhemGame(row)||!ulong.TryParse(TextOf(row,"gameId"),out gameId)||gameId==0)continue;
         var game=ReadGame(row,p,true);
-        if((game==null||game.augments.Count==0)&&lookups++<5){
+        if((game==null||game.result!="aborted"&&game.augments.Count==0)&&lookups++<5){
           try{
             var full=ReadGame(GetHistoryPart(file,"/lol-match-history/v1/games/"+gameId),p,false);
             if(full!=null&&full.id==gameId.ToString()&&(game==null||full.augments.Count>0))game=full;
@@ -126,6 +128,41 @@ namespace AramVn {
   }
 
   partial class Main {
+    // Optional integration check against the signed-in client. Use the isolated
+    // test WebView and return counts only; do not log player names or game IDs.
+    async Task CheckConnectedClient(){
+      var snapshot=await Task.Run(()=>LiveClient.Poll(true,false,false));
+      if(!snapshot.LcuConnected)throw new InvalidOperationException("League Client chưa kết nối");
+      PublishLive(snapshot,true);
+      if(InMatchPhase()){
+        Program.Log("PASS LCU game phase "+snapshot.Phase+" (history deferred)");
+        return;
+      }
+      var file=await Task.Run(()=>LiveClient.ReadLockfile());
+      var who=await Task.Run(()=>LiveClient.CurrentPlayer(file));
+      if(who==null)throw new InvalidOperationException("Chưa đăng nhập League Client");
+      var recent=await Task.Run(()=>LiveClient.ReadRecent(file,who,()=>closing));
+      var after=await Task.Run(()=>LiveClient.CurrentPlayer(file));
+      if(after==null||after.Key!=who.Key)throw new InvalidOperationException("Tài khoản đã thay đổi");
+      var view=Web.CoreWebView2;
+      if(await view.ExecuteScriptAsync("!!document.querySelector('.live-pill')")!="true")
+        throw new Exception("No LCU status on main page");
+      await view.ExecuteScriptAsync("document.querySelector('nav [data-id=history]').click()");
+      var testKey=new string('0',64);
+      Send(new{type="identity",key=testKey,name="Test"});
+      Send(new{type="historyGames",key=testKey,games=recent});
+      string result="";int excluded=recent.Count(g=>g.result=="aborted");
+      string expected=Program.Json.Serialize(new object[]{recent.Count,excluded,true});
+      for(int i=0;i<40;i++){
+        await Task.Delay(50);
+        result=await view.ExecuteScriptAsync("[document.querySelectorAll('.game-record').length,document.querySelectorAll('.game-record.aborted').length,document.querySelector('.history-bar p')?.textContent.includes('Đã đồng bộ')]");
+        if(result==expected)break;
+      }
+      if(result!=expected)throw new Exception("History UI count mismatch");
+      Program.Log("PASS real LCU + WebView, phase="+snapshot.Phase+" history="+recent.Count+" aborted="+excluded+
+        " with items="+recent.Count(x=>x.items.Count>0)+" with augments="+recent.Count(x=>x.augments.Count>0));
+    }
+
     void TestMatchHistory(){
       var me=LiveClient.ParsePlayer(Program.Json.DeserializeObject(
         Program.Json.Serialize(new{puuid="account-a",gameName="Tên",tagLine="VN2"})));
@@ -140,6 +177,11 @@ namespace AramVn {
       if(r==null||r.k!=8||r.id!="9876543210"||r.result!="win"||r.champion!="22"||r.augments.Single()!="2072"||
           me.Display!="Tên#VN2"||p2.Key==me.Key||LiveClient.ReadGame(game,p2,true)!=null)
         throw new Exception("Wrong match participant");
+      var aborted=(Dictionary<string,object>)game;
+      aborted["gameMode"]="KIWI";aborted["queueId"]=3270;
+      aborted["endOfGameResult"]="Abort_TooFewPlayers";
+      if(LiveClient.ReadGame(aborted,me,false).result!="aborted")
+        throw new Exception("Cancelled game counted as a win");
       Program.Log("PASS local account and match history fixtures");
     }
     bool historyOpen,historyBusy,historyPending;

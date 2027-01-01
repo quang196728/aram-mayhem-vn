@@ -11,7 +11,7 @@ globalThis.MayhemHistory=function(data,storage){
   function clean(row){
     if(!row||typeof row.id!=='string'||!/^\d{1,20}$/.test(row.id)||!known(data.champions,row.champion)||
        !Number.isSafeInteger(row.start)||row.start<1e12||row.start>=1e13)return null;
-    const result=['win','loss'].includes(row.result)?row.result:'unknown';
+    const result=['win','loss','aborted'].includes(row.result)?row.result:'unknown';
     return {id:row.id,champion:row.champion,start:row.start,result,seconds:num(row.seconds),
       k:num(row.k),d:num(row.d),a:num(row.a),damage:num(row.damage),cs:num(row.cs),
       items:valid(row.items,data.items),augments:valid(row.augments,data.augments)};
@@ -25,7 +25,7 @@ globalThis.MayhemHistory=function(data,storage){
       if(old&&old.champion===r.champion){
         if(!r.augments.length)r.augments=old.augments;
         if(!r.items.length)r.items=old.items;
-        if(r.result==='unknown')r.result=old.result;
+        if(r.result==='unknown'||old.result==='aborted')r.result=old.result;
       }
       byId.set(r.id,r);
     }
@@ -89,12 +89,14 @@ globalThis.MayhemHistory=function(data,storage){
   }
   function view(){
     const list=rows.filter(r=>(!filter||r.result===filter)&&(!hero||r.champion===hero));
+    const played=list.filter(r=>r.result!=='aborted');
     return {name,status,persist,connected:!!key,filter,hero,rows:list,count:rows.length,
-      stats:summarize(list),champions:groups(rows,r=>[r.champion]),augs:groups(list,r=>r.augments)};
+      stats:summarize(played),championIds:[...new Set(rows.map(r=>r.champion))],
+      champions:groups(rows.filter(r=>r.result!=='aborted'),r=>[r.champion]),augs:groups(played,r=>r.augments)};
   }
   function choose(kind,value){
     if(kind==='hero')hero=known(data.champions,value)?value:'';
-    if(kind==='result')filter=['win','loss','unknown'].includes(value)?value:'';
+    if(kind==='result')filter=['win','loss','unknown','aborted'].includes(value)?value:'';
   }
   return {receive,save,view,choose};
 };

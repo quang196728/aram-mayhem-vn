@@ -786,7 +786,7 @@ p.sample-warning{margin-top:8px}
 .match-sequence{gap:4px;height:18px}
 .history-room .win{--status:#62e0bc}
 .history-room .loss{--status:#ff899c}
-.history-room .unknown{--status:#a8abc0}
+.history-room .unknown,.history-room .aborted{--status:#a8abc0}
 .match-sequence i{background:var(--status);width:9px;height:13px;border-radius:2px}
 .history-columns{display:grid;grid-template-columns:1fr minmax(215px,24%);gap:22px}
 .history-columns h3{font-size:16px;margin:20px 0 12px}

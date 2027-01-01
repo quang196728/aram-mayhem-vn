@@ -16,7 +16,7 @@ Mở **Cài đặt → Thiết lập nhanh** để bật tự quét, kết nối
 
 ## Lịch sử theo Riot ID
 
-Mở tab **Lịch sử** khi đăng nhập League Client. Ứng dụng đọc tài khoản hiện tại qua [LCU](https://lcu.kebs.dev/), hiển thị Riot ID nếu có tên và TAG, đối chiếu người chơi theo PUUID hoặc mã người chơi do client trả về và loại bản ghi trùng mã trận. Chỉ lấy các trận Hỗn Loạn trong tối đa 20 trận gần nhất của tài khoản đang đăng nhập. Xem KDA, sát thương lên tướng, lính, bộ đồ, lõi và lọc theo tướng hoặc kết quả. Trận chưa rõ kết quả không được tính vào tỉ lệ thắng. Để theo dõi thêm trận, đồng bộ lại sau mỗi buổi chơi.
+Mở tab **Lịch sử** khi đăng nhập League Client. Ứng dụng đọc tài khoản hiện tại qua [LCU](https://lcu.kebs.dev/), hiển thị Riot ID nếu có tên và TAG, đối chiếu người chơi theo PUUID hoặc mã người chơi do client trả về và loại bản ghi trùng mã trận. Chỉ lấy các trận Hỗn Loạn trong tối đa 20 trận gần nhất của tài khoản đang đăng nhập. Xem KDA, sát thương lên tướng, lính, bộ đồ, lõi và lọc theo tướng hoặc kết quả. Trận chưa rõ kết quả không được tính vào tỉ lệ thắng. Trận có cờ hủy từ client hiện **Đã hủy** và được bỏ qua khi tính thống kê, kể cả khi dữ liệu người chơi có ghi thắng/thua. Để theo dõi thêm trận, đồng bộ lại sau mỗi buổi chơi.
 
 - Tải khi mở tab hoặc nhấn **Đồng bộ**, tạm hoãn trong sảnh chọn tướng và trong trận. Nếu client chưa có dữ liệu, mở lại tab khi kết thúc trận. Một số bản client có thể không trả lịch sử, thông tin lõi hoặc đầy đủ trang bị.
 - Mặc định giữ trong RAM trong phiên hiện tại. Để lưu tối đa 100 trận, chọn **Lưu trên máy này** trên máy cá nhân. Chọn **Xóa bản lưu trên máy** để bỏ bản cục bộ của tài khoản hiện tại. Hành động này không ảnh hưởng đến lịch sử trong League Client.
@@ -105,7 +105,7 @@ Mặc định kiểm tra lúc mở và mỗi **3 giờ** khi ứng dụng đang 
 
 ## Dữ liệu
 
-Bản 3.0.0 đi kèm dữ liệu **26.24**, gồm 173 tướng, 239 lõi, 425 combo đã lọc và 64.451.257 trận trong mẫu TQ. Mã dữ liệu của client là 16.24.1. Số lượng có thể đổi theo đợt cập nhật.
+Bản 3.0.1 đi kèm dữ liệu **26.24**, gồm 173 tướng, 239 lõi, 425 combo đã lọc và 64.451.257 trận trong mẫu TQ. Mã dữ liệu của client là 16.24.1. Số lượng có thể đổi theo đợt cập nhật.
 
 - Dữ liệu từ [arammayhem.com](https://arammayhem.com/data/) theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Dùng tỉ lệ chọn chung của lõi và danh mục combo. Đã ghép tên tiếng Việt và lọc các combo thiếu lõi.
 - [czgreat/aramhex-data](https://github.com/czgreat/aramhex-data) theo [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Dùng cho mục đích **phi thương mại**. Tỉ lệ thắng, tỉ lệ chọn và xếp hạng tướng, số trận và số trận thắng của lõi, phép bổ trợ và trang bị lấy từ một mẫu máy chủ Trung Quốc. Kết quả có thể khác máy chủ Việt Nam. Nhóm người chơi do nguồn ước tính, không phải bậc xếp hạng Riot.
@@ -131,6 +131,8 @@ python tools/package_windows.py
 Để tạo lại mẫu loại trừ mảnh chỉ số từ [CommunityDragon](https://raw.communitydragon.org/latest/game/maps/modespecificdata/statanvils.bin.json), chạy `python tools/stat_icons.py` rồi `node tools/reference.cjs --anvils`. Tệp `app/stat-icons.js` đã chứa các mẫu rút gọn. Các ảnh gốc trong bộ nhớ đệm được dùng thêm trong `tests/field.cjs` khi có sẵn.
 
 Bộ kiểm tra giao diện có cả khung thẻ tổng hợp dùng biểu tượng hiện có. Lệnh `npm.cmd run bench` đo thời gian xử lý lần đầu, trung vị và phân vị 95 trong Chrome. Có thể truyền đường dẫn đến `bin/app` của bản cũ để so sánh. Bài thử ba thẻ và nhận diện sảnh qua ảnh dùng thêm các ảnh mẫu cục bộ `.cache/shot-yasuo.webp` và `.cache/shot-champ.webp` nếu có.
+
+Khi League Client đã đăng nhập, chạy `ARAM-Mayhem-VN.exe --self-test --client` để kiểm tra thêm kết nối và đối chiếu số dòng lịch sử trên WebView2. Bài thử dùng hồ sơ riêng, chỉ đọc dữ liệu và ghi số lượng trận vào nhật ký, bỏ qua lịch sử khi đang chọn tướng hoặc chơi.
 
 Bản Windows hỗ trợ `ARAM-Mayhem-VN.exe --self-test`. Đọc `%LOCALAPPDATA%\ARAMMayhemVN\test.log` để xem thời gian từ gói chọn tướng giả lập đến bố cục WebView2 và từ ảnh trong RAM đến khi đặt nhãn. Bài đo này loại trừ thời gian chờ LoL, chụp màn hình, Windows OCR và làm tươi màn hình. Có bài thử riêng cho bộ đọc ngoại tuyến. Mở Cài đặt để xem trung vị và phân vị 95 tính từ lúc bắt đầu chụp tới khi đặt nhãn trong tối đa 60 lần tự quét có kết quả gần nhất. Để ghi chi tiết, tạo tệp trống `%LOCALAPPDATA%\ARAMMayhemVN\debug.txt` trước khi mở công cụ, rồi tìm dòng `Capture to` trong `app.log`. Dòng này tính từ lúc bắt đầu quét tới khi đặt nhãn. Xóa tệp `debug.txt` và mở lại để tắt ghi chẩn đoán.
 

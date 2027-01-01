@@ -27,7 +27,7 @@ const ids=['2054','2055','2062','2072','3060'];
     await p.evaluate(()=>document.fonts.ready);
     const {version,skills}=await p.evaluate(()=>({version:ARAM.version,skills:Object.keys(ARAM.augments).filter(id=>ARAM.augments[id].ability)}));
     const images={};
-    for(const id of [...skills,'1058','1080','1333','3048','1034'])
+    for(const id of [...skills,'1058','1080','1333','3048','1034','1331','3149','2004','2104'])
       images[id]='data:image/png;base64,'+fs.readFileSync(path.join(root,'art',version,'augments',id+'.png')).toString('base64');
     const spell=await p.evaluate(()=>ARAM.champions['22'].skills.W);
     images.skillSheet='data:image/png;base64,'+fs.readFileSync(path.join(root,'art',version,'spells',spell.file)).toString('base64');
@@ -37,7 +37,7 @@ const ids=['2054','2055','2062','2072','3060'];
       const spell=ARAM.champions['22'].skills.W;
       const wIcon=document.createElement('canvas');wIcon.width=wIcon.height=48;
       wIcon.getContext('2d').drawImage(imgs.skillSheet,spell.x,spell.y,48,48,0,0,48,48);imgs.W=wIcon;
-      window.draw=(keys,names=[],font='Georgia',height=810,scale=1)=>{
+      window.draw=(keys,names=[],font='Georgia',height=810,scale=1,shift=0)=>{
         const c=document.createElement('canvas');
         const w=c.width=Math.round(height*16/9);c.height=Math.ceil(height*.62);
         const g=c.getContext('2d'),d=Math.min(height*.342*scale,w*.96/keys.length),top=Math.round(.18*height);
@@ -48,7 +48,7 @@ const ids=['2054','2055','2062','2072','3060'];
           g.fillStyle='#ede5db';g.fillRect(x-.4*d,top,.8*d,d*.04);
           if(imgs[key])g.drawImage(imgs[key],x-.2185*d,top+.1005*d,d*.437,d*.437);
           g.font='bold '+Math.round(d*.061)+'px '+font;
-          g.textAlign='center';g.fillText(names[i]||'',x,top+d*.699,d*.74);
+          g.textAlign='center';g.fillText(names[i]||'',x,top+d*.699+shift,d*.74);
         });
         return c.toDataURL('image/jpeg',.78);
       };
@@ -101,6 +101,26 @@ const ids=['2054','2055','2062','2072','3060'];
       return [second?.id,second?.slot,second?.grade];
     });
     assert.deepEqual(spellRead,['2072','W','A']);
+    const jitter=await p.evaluate(async()=>{
+      // Replay a shared icon with a one-pixel title shift and a late OCR result.
+      reply({type:'endHand'});reply({type:'state',ocr:true,ocrLanguages:'en-GB'});
+      const read=window.MayhemReader;
+      window.MayhemReader={read:()=>null};
+      try{
+        const card=(id,shift)=>draw(['2004',id,'2104'],['',ARAM.augments[id].name,''],'Georgia',810,1,shift);
+        const rows=[];
+        for(const [n,id,shift] of [[50,'1331',0],[51,'1331',1],[52,'3149',1]]){
+          const packets=await scan(n,card(id,shift),ARAM.augments[id].name);
+          rows.push(packets.map(x=>x.cards.find(c=>Math.abs(c.x-.5)<.05)?.id));
+        }
+        return rows;
+      }finally{window.MayhemReader=read;}
+    });
+    console.log('Shared icon, shifted text, then a real reroll',jitter);
+    assert.equal(jitter[0].at(-1),'1331');
+    assert.deepEqual(jitter[1],['1331'],'A shifted title must not clear a confirmed badge');
+    assert(!jitter[2].includes('1331'));
+    assert.equal(jitter[2].at(-1),'3149');
     const sample=await p.evaluate(async skills=>{
       const ms=[],wrong=[],skip=[];
       let hit=0;
